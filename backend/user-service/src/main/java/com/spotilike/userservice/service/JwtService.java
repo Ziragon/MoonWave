@@ -38,7 +38,7 @@ public class JwtService {
 
     public String generateToken(User user) {
         Map<String, Object> extraClaims = new HashMap<>();
-        extraClaims.put("userId", user.getId().intValue());
+        extraClaims.put("userId", user.getId());
         extraClaims.put("username", user.getUsername());
         extraClaims.put("roles", user.getRoles().stream()
                 .map(Role::getName)

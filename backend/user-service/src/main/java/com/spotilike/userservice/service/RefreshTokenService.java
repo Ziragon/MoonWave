@@ -84,6 +84,8 @@ public class RefreshTokenService {
             long secondsSinceConsumed = ChronoUnit.SECONDS.between(
                     oldToken.getConsumedAt(), OffsetDateTime.now(clock));
 
+            // TODO: Add redis cache for tokens and refactor method
+
             if (secondsSinceConsumed <= gracePeriodSeconds) {
                 // Здесь допускается создание нескольких токенов в течение Grace периода
                 // Это не является ошибкой, времени на получение токена у злоумышленника крайне малое
