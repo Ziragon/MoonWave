@@ -16,6 +16,7 @@ dependencies {
     implementation(libs.bundles.database)
     implementation(libs.bundles.jwt)
     implementation(libs.boot.starter.security)
+    implementation(libs.boot.starter.data.redis)
 
     testImplementation(libs.bundles.test.web)
     testImplementation(libs.bundles.test.infrastructure)

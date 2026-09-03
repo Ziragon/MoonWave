@@ -33,6 +33,7 @@ reactorTest             = "3.8.3"
 boot-starter                    = { module = "org.springframework.boot:spring-boot-starter", version.ref = "springBoot" }
 boot-starter-web                = { module = "org.springframework.boot:spring-boot-starter-web", version.ref = "springBoot" }
 boot-starter-data-jpa           = { module = "org.springframework.boot:spring-boot-starter-data-jpa", version.ref = "springBoot" }
+boot-starter-data-redis         = { module = "org.springframework.boot:spring-boot-starter-data-redis", version.ref = "springBoot" }
 boot-starter-security           = { module = "org.springframework.boot:spring-boot-starter-security", version.ref = "springBoot" }
 boot-starter-flyway             = { module = "org.springframework.boot:spring-boot-starter-flyway", version.ref = "springBoot" }
 boot-starter-test               = { module = "org.springframework.boot:spring-boot-starter-test", version.ref = "springBoot" }
