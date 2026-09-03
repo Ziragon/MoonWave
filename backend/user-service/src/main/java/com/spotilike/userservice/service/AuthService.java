@@ -1,9 +1,9 @@
 package com.spotilike.userservice.service;
 
+import com.spotilike.userservice.dto.RefreshTokenDto;
 import com.spotilike.userservice.dto.response.AuthResponse;
 import com.spotilike.userservice.dto.response.UserDto;
 import com.spotilike.userservice.exception.auth.InvalidCredentialsException;
-import com.spotilike.userservice.exception.auth.TokenNotFoundException;
 import com.spotilike.userservice.model.User;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -69,18 +69,16 @@ public class AuthService {
     @Transactional
     public AuthResponse refreshToken(String oldRefreshToken, String ip, String device) {
 
-        String newRefreshToken = refreshTokenService
+        RefreshTokenDto tokenDto = refreshTokenService
                 .rotateRefreshToken(oldRefreshToken, ip, device);
 
-        User user = refreshTokenService.findByToken(oldRefreshToken)
-                .orElseThrow(TokenNotFoundException::new)
-                .getUser();
+        User user = tokenDto.user();
 
         String newAccessToken = jwtService.generateToken(user);
 
         return new AuthResponse(
                 newAccessToken,
-                newRefreshToken,
+                tokenDto.tokenString(),
                 jwtService.getExpirationTime(),
                 UserDto.from(user)
         );

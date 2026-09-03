@@ -1,5 +1,6 @@
 package com.spotilike.userservice.service;
 
+import com.spotilike.userservice.dto.RefreshTokenDto;
 import com.spotilike.userservice.exception.auth.TokenRevokedException;
 import com.spotilike.userservice.exception.auth.TokenNotFoundException;
 import com.spotilike.userservice.model.RefreshToken;
@@ -73,7 +74,7 @@ public class RefreshTokenService {
     }
 
     @Transactional
-    public String rotateRefreshToken(String clearToken, String ipAddress, String deviceInfo) {
+    public RefreshTokenDto rotateRefreshToken(String clearToken, String ipAddress, String deviceInfo) {
 
         RefreshToken oldToken = validateRefreshToken(null, clearToken);
 
@@ -116,7 +117,8 @@ public class RefreshTokenService {
                 .build();
 
         refreshTokenRepository.save(newToken);
-        return newClearToken;
+
+        return new RefreshTokenDto(newToken.getUser(), newClearToken);
     }
 
     public RefreshToken validateRefreshToken(Long userId, String clearToken) {
