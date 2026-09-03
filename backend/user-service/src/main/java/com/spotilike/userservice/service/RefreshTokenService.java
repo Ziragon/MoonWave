@@ -35,9 +35,6 @@ public class RefreshTokenService {
     @Value("${application.security.jwt.refresh-token.expiration}")
     private long refreshExpiration;
 
-    @Value("${application.security.jwt.refresh-token.grace-period-seconds:30}")
-    private long gracePeriodSeconds;
-
     @Transactional(readOnly = true)
     public Optional<RefreshToken> findByToken(String clearToken) {
         return lookupByToken(clearToken);
@@ -80,30 +77,16 @@ public class RefreshTokenService {
 
         UUID familyId = oldToken.getFamilyId();
 
-        // Reuse detection / Grace period
+        // Reuse detection
         if (oldToken.getConsumedAt() != null) {
-            long secondsSinceConsumed = ChronoUnit.SECONDS.between(
-                    oldToken.getConsumedAt(), OffsetDateTime.now(clock));
-
-            // TODO: Add redis cache for tokens and refactor method
-
-            if (secondsSinceConsumed <= gracePeriodSeconds) {
-                // Здесь допускается создание нескольких токенов в течение Grace периода
-                // Это не является ошибкой, времени на получение токена у злоумышленника крайне малое
-                // Такая условность направлена на улучшение UX
-                log.info("Grace period active for token family {}", familyId);
-            } else {
-                // Grace Period закончился
-                log.warn("SECURITY: Token reuse detected! Revoking family {}", familyId);
-                int revoked = refreshTokenRepository.revokeByFamilyId(familyId);
-                log.warn("SECURITY: Reused token - Revoked {} tokens in family {}", revoked, familyId);
-                throw new TokenRevokedException();
-            }
-        } else {
-            // Пометка, что токен использован
-            oldToken.setConsumedAt(OffsetDateTime.now(clock));
-            refreshTokenRepository.save(oldToken);
+            log.warn("SECURITY: Token reuse detected! Revoking family {}", familyId);
+            int revoked = refreshTokenRepository.revokeByFamilyId(familyId);
+            log.warn("SECURITY: Revoked {} tokens in family {}", revoked, familyId);
+            throw new TokenRevokedException();
         }
+
+        oldToken.setConsumedAt(OffsetDateTime.now(clock));
+        refreshTokenRepository.save(oldToken);
 
         String newClearToken = UUID.randomUUID().toString();
 
@@ -118,7 +101,7 @@ public class RefreshTokenService {
 
         refreshTokenRepository.save(newToken);
 
-        return new RefreshTokenDto(newToken.getUser(), newClearToken);
+        return new RefreshTokenDto(oldToken.getUser(), newClearToken);
     }
 
     public RefreshToken validateRefreshToken(Long userId, String clearToken) {
