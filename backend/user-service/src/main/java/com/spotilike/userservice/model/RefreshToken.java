@@ -66,8 +66,9 @@ public class RefreshToken {
     @Column(name = "family_id", nullable = false)
     private UUID familyId;
 
-    public boolean isConsumed() {
-        return consumedAt != null;
+    @Transient
+    public boolean isValid() {
+        return revokedAt == null && consumedAt == null;
     }
 
     @Override

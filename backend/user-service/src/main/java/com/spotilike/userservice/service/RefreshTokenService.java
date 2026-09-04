@@ -1,7 +1,7 @@
 package com.spotilike.userservice.service;
 
 import com.spotilike.userservice.dto.RefreshTokenDto;
-import com.spotilike.userservice.exception.auth.TokenRevokedException;
+import com.spotilike.userservice.exception.auth.TokenNotValidException;
 import com.spotilike.userservice.exception.auth.TokenNotFoundException;
 import com.spotilike.userservice.model.RefreshToken;
 import com.spotilike.userservice.model.User;
@@ -77,14 +77,6 @@ public class RefreshTokenService {
 
         UUID familyId = oldToken.getFamilyId();
 
-        // Reuse detection
-        if (oldToken.getConsumedAt() != null) {
-            log.warn("SECURITY: Token reuse detected! Revoking family {}", familyId);
-            int revoked = refreshTokenRepository.revokeByFamilyId(familyId);
-            log.warn("SECURITY: Revoked {} tokens in family {}", revoked, familyId);
-            throw new TokenRevokedException();
-        }
-
         oldToken.setConsumedAt(OffsetDateTime.now(clock));
         refreshTokenRepository.save(oldToken);
 
@@ -117,11 +109,15 @@ public class RefreshTokenService {
             throw new AccessDeniedException("You don't have permission to manage this session");
         }
 
-        if (token.getRevokedAt() != null) {
-            log.warn("SECURITY: Attempt to use revoked token. Revoking family {}", token.getFamilyId());
+        // Reuse of token detection
+        if (!token.isValid()) {
+            log.warn("SECURITY: Security violation by token detected (revoked={} / consumed={}) for family {}",
+                    token.getRevokedAt(), token.getConsumedAt(), token.getFamilyId());
+
             int revoked = refreshTokenRepository.revokeByFamilyId(token.getFamilyId());
-            log.warn("SECURITY: Revoked token use - Revoked {} tokens in family {}", revoked, token.getFamilyId());
-            throw new TokenRevokedException();
+            log.warn("SECURITY: Revoked {} tokens in family {}", revoked, token.getFamilyId());
+
+            throw new TokenNotValidException();
         }
 
         if (token.getExpiresAt().isBefore(OffsetDateTime.now(clock))) {
