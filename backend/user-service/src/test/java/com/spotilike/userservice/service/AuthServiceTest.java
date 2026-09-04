@@ -1,11 +1,14 @@
 package com.spotilike.userservice.service;
 
+import com.spotilike.userservice.dto.CachedAuthDto;
+import com.spotilike.userservice.dto.RefreshTokenDto;
 import com.spotilike.userservice.dto.response.AuthResponse;
+import com.spotilike.userservice.dto.response.UserDto;
 import com.spotilike.userservice.exception.auth.InvalidCredentialsException;
 import com.spotilike.userservice.exception.resource.DuplicateEmailException;
 import com.spotilike.userservice.exception.resource.UserNotFoundException;
-import com.spotilike.userservice.model.RefreshToken;
 import com.spotilike.userservice.model.User;
+import com.spotilike.userservice.util.TokenHashUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -36,6 +39,9 @@ class AuthServiceTest {
     private JwtService jwtService;
 
     @Mock
+    private TokenCacheService tokenCacheService;
+
+    @Mock
     private PasswordEncoder passwordEncoder;
 
     @InjectMocks
@@ -58,53 +64,23 @@ class AuthServiceTest {
     class Register {
 
         @Test
-        @DisplayName("Successful registration returns auth response")
-        void shouldReturnTokensOnSuccess() {
+        @DisplayName("Successful registration")
+        void shouldRegisterUserSuccessfully() {
             when(userService.createUser("test@mail.com", "rawPass", "nick"))
                     .thenReturn(testUser);
             when(jwtService.generateToken(testUser))
                     .thenReturn("access-token");
-            when(refreshTokenService.createRefreshToken(1L, "127.0.0.1", "Device"))
+            when(refreshTokenService.createRefreshToken(1L, "10.0.0.1", "iPhone"))
                     .thenReturn("refresh-token");
 
             AuthResponse response = authService.register(
-                    "test@mail.com", "rawPass", "nick", "127.0.0.1", "Device"
+                    "test@mail.com", "rawPass", "nick", "10.0.0.1", "iPhone"
             );
 
             assertThat(response.accessToken()).isEqualTo("access-token");
             assertThat(response.refreshToken()).isEqualTo("refresh-token");
-        }
 
-        @Test
-        @DisplayName("Delegates user creation in UserService")
-        void shouldDelegateUserCreationToUserService() {
-            when(userService.createUser(any(), any(), any()))
-                    .thenReturn(testUser);
-            when(jwtService.generateToken(any())).thenReturn("token");
-            when(refreshTokenService.createRefreshToken(any(), any(), any()))
-                    .thenReturn("refresh");
-
-            authService.register("test@mail.com", "rawPass", "nick",
-                    "127.0.0.1", "Device");
-
-            // Then
-            verify(userService).createUser("test@mail.com", "rawPass", "nick");
-        }
-
-        @Test
-        @DisplayName("Creates refresh-token with correct ip and device")
-        void shouldCreateRefreshTokenWithCorrectIpAndDevice() {
-            when(userService.createUser(any(), any(), any()))
-                    .thenReturn(testUser);
-            when(jwtService.generateToken(any())).thenReturn("token");
-            when(refreshTokenService.createRefreshToken(any(), any(), any()))
-                    .thenReturn("refresh");
-
-            authService.register("test@mail.com", "rawPass", "nick",
-                    "10.0.0.1", "iPhone");
-
-            verify(refreshTokenService)
-                    .createRefreshToken(1L, "10.0.0.1", "iPhone");
+            verify(refreshTokenService).createRefreshToken(1L, "10.0.0.1", "iPhone");
         }
 
         @Test
@@ -129,91 +105,64 @@ class AuthServiceTest {
     class Login {
 
         @Test
-        @DisplayName("Successful login returns auth response")
-        void shouldReturnTokensOnSuccess() {
-            when(userService.findByEmail("test@mail.com"))
-                    .thenReturn(testUser);
-            when(passwordEncoder.matches("rawPass", "hashedPass"))
-                    .thenReturn(true);
-            when(jwtService.generateToken(testUser))
-                    .thenReturn("access-token");
-            when(refreshTokenService.createRefreshToken(1L, "127.0.0.1", "Device"))
+        @DisplayName("Successful login")
+        void shouldLoginSuccessfully() {
+            when(userService.findByEmail("test@mail.com")).thenReturn(testUser);
+            when(passwordEncoder.matches("rawPass", "hashedPass")).thenReturn(true);
+            when(jwtService.generateToken(testUser)).thenReturn("access-token");
+            when(refreshTokenService.createRefreshToken(1L, "10.0.0.1", "Android"))
                     .thenReturn("refresh-token");
 
             AuthResponse response = authService.login(
-                    "test@mail.com", "rawPass", "127.0.0.1", "Device"
+                    "test@mail.com", "rawPass", "10.0.0.1", "Android"
             );
 
             assertThat(response.accessToken()).isEqualTo("access-token");
             assertThat(response.refreshToken()).isEqualTo("refresh-token");
+
+            verify(refreshTokenService).createRefreshToken(1L, "10.0.0.1", "Android");
         }
 
         @Test
-        @DisplayName("Incorrect password - InvalidCredentialsException")
+        @DisplayName("Throws exception on wrong password")
         void shouldThrowOnWrongPassword() {
-            when(userService.findByEmail("test@mail.com"))
-                    .thenReturn(testUser);
-            when(passwordEncoder.matches("wrongPass", "hashedPass"))
-                    .thenReturn(false);
+            when(userService.findByEmail("test@mail.com")).thenReturn(testUser);
+            when(passwordEncoder.matches("wrongPass", "hashedPass")).thenReturn(false);
 
-            assertThatThrownBy(() ->
-                    authService.login("test@mail.com", "wrongPass",
-                            "127.0.0.1", "Device"))
+            assertThatThrownBy(() -> authService.login(
+                    "test@mail.com", "wrongPass", "127.0.0.1", "Device"))
                     .isInstanceOf(InvalidCredentialsException.class);
 
-            verify(jwtService, never()).generateToken(any());
-            verify(refreshTokenService, never())
-                    .createRefreshToken(any(), any(), any());
+            verifyNoInteractions(jwtService, refreshTokenService);
         }
 
         @Test
-        @DisplayName("User not found - UserNotFoundException")
+        @DisplayName("Throws exception on user not found")
         void shouldPropagateWhenUserNotFound() {
             when(userService.findByEmail("no@mail.com"))
                     .thenThrow(new UserNotFoundException("no@mail.com"));
 
-            assertThatThrownBy(() ->
-                    authService.login("no@mail.com", "pass",
-                            "127.0.0.1", "Device"))
+            assertThatThrownBy(() -> authService.login(
+                    "no@mail.com", "pass", "127.0.0.1", "Device"))
                     .isInstanceOf(UserNotFoundException.class);
 
-            verify(passwordEncoder, never()).matches(any(), any());
-            verify(jwtService, never()).generateToken(any());
-        }
-
-        @Test
-        @DisplayName("Creates refresh-token with correct ip and device")
-        void shouldCreateRefreshTokenWithCorrectIpAndDevice() {
-            when(userService.findByEmail(any())).thenReturn(testUser);
-            when(passwordEncoder.matches(any(), any())).thenReturn(true);
-            when(jwtService.generateToken(any())).thenReturn("token");
-            when(refreshTokenService.createRefreshToken(any(), any(), any()))
-                    .thenReturn("refresh");
-
-            authService.login("test@mail.com", "rawPass", "10.0.0.1", "Android");
-
-            verify(refreshTokenService)
-                    .createRefreshToken(1L, "10.0.0.1", "Android");
+            verifyNoInteractions(passwordEncoder, jwtService, refreshTokenService);
         }
     }
 
     @Nested
     @DisplayName("refreshToken")
-    class RefreshTokenEndpoint {
+    class RefreshTokenClass {
 
         @Test
-        @DisplayName("Successful token rotate")
+        @DisplayName("Successful token rotate without grace period")
         void shouldReturnNewTokensOnSuccess() {
             String oldRefresh = "old-refresh";
             String newRefresh = "new-refresh";
             String newAccess = "new-access";
 
-            RefreshToken mockTokenEntity = RefreshToken.builder().user(testUser).build();
-
             when(refreshTokenService.rotateRefreshToken(oldRefresh, "127.0.0.1", "Device"))
-                    .thenReturn(newRefresh);
-            when(refreshTokenService.findByToken(oldRefresh))
-                    .thenReturn(Optional.of(mockTokenEntity));
+                    .thenReturn(newRefreshTokenDto(newRefresh));
             when(jwtService.generateToken(testUser))
                     .thenReturn(newAccess);
 
@@ -221,6 +170,35 @@ class AuthServiceTest {
 
             assertThat(response.accessToken()).isEqualTo(newAccess);
             assertThat(response.refreshToken()).isEqualTo(newRefresh);
+        }
+
+        @Test
+        @DisplayName("Successful grace period")
+        void shouldReturnNewTokensByGracePeriod() {
+            String oldRefresh = "old-refresh";
+            String newRefresh = "new-refresh";
+            String newAccess = "new-access";
+            String oldHashToken = TokenHashUtil.hash(oldRefresh);
+
+            when(tokenCacheService.getByHash(oldHashToken))
+                    .thenReturn(Optional.of(new CachedAuthDto(
+                            newAccess,
+                            newRefresh,
+                            UserDto.from(testUser)
+                    )));
+
+            AuthResponse response = authService.refreshToken(oldRefresh, "127.0.0.1", "Device");
+
+            assertThat(response.accessToken()).isEqualTo(newAccess);
+            assertThat(response.refreshToken()).isEqualTo(newRefresh);
+            verifyNoInteractions(refreshTokenService);
+        }
+
+        RefreshTokenDto newRefreshTokenDto(String tokenString) {
+            return new RefreshTokenDto(
+                    testUser,
+                    tokenString
+            );
         }
     }
 }
