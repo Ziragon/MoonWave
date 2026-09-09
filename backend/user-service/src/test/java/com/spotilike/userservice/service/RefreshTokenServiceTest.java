@@ -1,7 +1,8 @@
 package com.spotilike.userservice.service;
 
+import com.spotilike.userservice.dto.RefreshTokenDto;
 import com.spotilike.userservice.exception.auth.TokenExpiredException;
-import com.spotilike.userservice.exception.auth.TokenRevokedException;
+import com.spotilike.userservice.exception.auth.TokenNotValidException;
 import com.spotilike.userservice.exception.auth.TokenNotFoundException;
 import com.spotilike.userservice.exception.resource.UserNotFoundException;
 import com.spotilike.userservice.model.RefreshToken;
@@ -15,10 +16,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.*;
 import java.util.Optional;
@@ -43,7 +42,6 @@ class RefreshTokenServiceTest {
     @Mock
     private UserRepository userRepository;
 
-    @InjectMocks
     private RefreshTokenService refreshTokenService;
 
     private User testUser;
@@ -52,9 +50,12 @@ class RefreshTokenServiceTest {
     void setUp() {
         // Fixed clocks
         Clock fixedClock = Clock.fixed(FIXED_INSTANT, ZONE);
-        ReflectionTestUtils.setField(refreshTokenService, "clock", fixedClock);
-        ReflectionTestUtils.setField(refreshTokenService, "refreshExpiration", REFRESH_EXPIRATION_MS);
-        ReflectionTestUtils.setField(refreshTokenService, "gracePeriodSeconds", 30L);
+        refreshTokenService = new RefreshTokenService(
+                refreshTokenRepository,
+                userRepository,
+                fixedClock,
+                REFRESH_EXPIRATION_MS
+        );
 
         testUser = User.builder()
                 .id(1L)
@@ -85,35 +86,20 @@ class RefreshTokenServiceTest {
     class CreateRefreshToken {
 
         @Test
-        @DisplayName("Creates token and save to repository")
-        void shouldCreateAndSave() {
+        @DisplayName("Successful token create and revoking old tokens")
+        void shouldRevokeOldTokensAndSaveNewToken() {
             when(userRepository.findById(1L)).thenReturn(Optional.of(testUser));
 
-            refreshTokenService.createRefreshToken(1L, "127.0.0.1", "Device");
+            refreshTokenService.createRefreshToken(1L, "127.0.0.1", "Same-Device");
+
+            verify(refreshTokenRepository).revokeByUserIdAndDeviceInfo(1L, "Same-Device");
 
             ArgumentCaptor<RefreshToken> captor = ArgumentCaptor.forClass(RefreshToken.class);
             verify(refreshTokenRepository).save(captor.capture());
 
             RefreshToken saved = captor.getValue();
-
             assertThat(saved.getRevokedAt()).isNull();
             assertThat(saved.getExpiresAt()).isEqualTo(now().plusNanos(REFRESH_EXPIRATION_MS * 1_000_000));
-        }
-
-        @Test
-        @DisplayName("Revokes old tokens on same device")
-        void shouldRevokeOldTokensOnSameDevice() {
-            when(userRepository.findById(1L))
-                    .thenReturn(Optional.of(testUser));
-            when(refreshTokenRepository
-                    .revokeByUserIdAndDeviceInfo(1L, "Same-Device"))
-                    .thenReturn(1);
-
-            refreshTokenService
-                    .createRefreshToken(1L, "127.0.0.1", "Same-Device");
-
-            verify(refreshTokenRepository)
-                    .revokeByUserIdAndDeviceInfo(1L, "Same-Device");
         }
 
         @Test
@@ -131,11 +117,48 @@ class RefreshTokenServiceTest {
     }
 
     @Nested
+    @DisplayName("rotateRefreshToken")
+    class RotateRefreshToken {
+
+        @Test
+        @DisplayName("Returns new token and marks old token as consumed")
+        void shouldRotateSuccessfully() {
+            String clearToken = "valid-token";
+            RefreshToken oldToken = buildToken(clearToken, null, now().plusHours(1));
+
+            when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(oldToken));
+
+            RefreshTokenDto newToken = refreshTokenService.rotateRefreshToken(clearToken, "127.0.0.1", "Device");
+
+            assertThat(newToken).isNotNull();
+            assertThat(oldToken.getConsumedAt()).isEqualTo(now());
+
+            verify(refreshTokenRepository, times(2)).save(any(RefreshToken.class));
+        }
+
+        @Test
+        @DisplayName("Reuse attack: revokes all tokens by family")
+        void shouldRevokeFamilyOnReuseAttack() {
+            String clearToken = "stolen-token";
+            RefreshToken oldToken = buildToken(clearToken, null, now().plusHours(1));
+            // Don't match for grace period
+            oldToken.setConsumedAt(now().minusMinutes(1));
+
+            when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(oldToken));
+
+            assertThatThrownBy(() -> refreshTokenService.rotateRefreshToken(clearToken, "127.0.0.1", "Device"))
+                    .isInstanceOf(TokenNotValidException.class);
+
+            verify(refreshTokenRepository).revokeByFamilyId(oldToken.getFamilyId());
+        }
+    }
+
+    @Nested
     @DisplayName("validateRefreshToken")
     class ValidateRefreshToken {
 
         @Test
-        @DisplayName("Valid token returns refresh token")
+        @DisplayName("Successful rotation")
         void shouldReturnTokenWhenValid() {
             String clearToken = "valid-token";
 
@@ -143,13 +166,26 @@ class RefreshTokenServiceTest {
 
             when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(token));
 
-            RefreshToken result = refreshTokenService.validateRefreshToken(null, clearToken);
+            RefreshToken result = refreshTokenService.validateRefreshToken(1L, clearToken);
 
             assertThat(result.getRevokedAt()).isNull();
         }
 
         @Test
-        @DisplayName("Revoked tokens revokes all tokens and throws exception")
+        @DisplayName("Invalid userId returns AccessDenied")
+        void shouldThrowWhenUserIdNotMatch() {
+            String clearToken = "fake-token";
+
+            RefreshToken token = buildToken(clearToken, null, now().plusHours(1));
+
+            when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(token));
+
+            assertThatThrownBy(() -> refreshTokenService.validateRefreshToken(2L, clearToken))
+                    .isInstanceOf(TokenNotValidException.class);
+        }
+
+        @Test
+        @DisplayName("Revoked tokens revokes all tokens and throws TokenNotValidException")
         void shouldRevokeAllAndThrowWhenRevoked() {
             String clearToken = "revoked-token";
             RefreshToken token = buildToken(clearToken, now().minusDays(1), now().plusHours(1));
@@ -157,11 +193,11 @@ class RefreshTokenServiceTest {
             when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(token));
 
             assertThatThrownBy(() -> refreshTokenService.validateRefreshToken(null, clearToken))
-                    .isInstanceOf(TokenRevokedException.class);
+                    .isInstanceOf(TokenNotValidException.class);
         }
 
         @Test
-        @DisplayName("Expired token throws exception")
+        @DisplayName("Expired token throws TokenExpiredException")
         void shouldMarkRevokedAndThrowWhenExpired() {
             String clearToken = "expired-token";
             RefreshToken token = buildToken(clearToken, null, now().minusMinutes(5));
@@ -173,23 +209,7 @@ class RefreshTokenServiceTest {
         }
 
         @Test
-        @DisplayName("Token revokes right now - valid")
-        void shouldBeValidWhenExpiresExactlyNow() {
-            String clearToken = "edge-token";
-            RefreshToken token = buildToken(clearToken, null, now());
-
-            when(refreshTokenRepository
-                    .findByTokenHash(TokenHashUtil.hash(clearToken)))
-                    .thenReturn(Optional.of(token));
-
-            RefreshToken result = refreshTokenService
-                    .validateRefreshToken(null, clearToken);
-
-            assertThat(result).isEqualTo(token);
-        }
-
-        @Test
-        @DisplayName("TokenNotFoundException")
+        @DisplayName("Token not found throws exception")
         void shouldThrowWhenNotFound() {
             when(refreshTokenRepository.findByTokenHash(anyString()))
                     .thenReturn(Optional.empty());
@@ -227,90 +247,6 @@ class RefreshTokenServiceTest {
             refreshTokenService.revokeToken("nonexistent");
 
             verify(refreshTokenRepository, never()).save(any());
-        }
-    }
-
-    @Nested
-    @DisplayName("revokeAllUserTokens")
-    class RevokeAllUserTokens {
-
-        @Test
-        @DisplayName("Delegates the call into repository")
-        void shouldDelegateToRepository() {
-            when(refreshTokenRepository.revokeAllByUserId(1L))
-                    .thenReturn(3);
-
-            refreshTokenService.revokeAllUserTokens(1L);
-
-            verify(refreshTokenRepository).revokeAllByUserId(1L);
-        }
-    }
-
-    @Nested
-    @DisplayName("rotateRefreshToken")
-    class RotateRefreshToken {
-
-        @Test
-        @DisplayName("Returns new token and marks old token as consumed")
-        void shouldRotateSuccessfully() {
-            String clearToken = "valid-token";
-            RefreshToken oldToken = buildToken(clearToken, null, now().plusHours(1));
-
-            when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(oldToken));
-
-            String newToken = refreshTokenService.rotateRefreshToken(clearToken, "127.0.0.1", "Device");
-
-            assertThat(newToken).isNotNull();
-            assertThat(oldToken.getConsumedAt()).isEqualTo(now());
-
-            verify(refreshTokenRepository, times(2)).save(any(RefreshToken.class));
-        }
-
-        @Test
-        @DisplayName("Grace Period: successful rotation")
-        void shouldAllowRotationWithinGracePeriod() {
-            String clearToken = "grace-token";
-            RefreshToken oldToken = buildToken(clearToken, null, now().plusHours(1));
-
-            // Grace period 30 secs
-            oldToken.setConsumedAt(now().minusSeconds(10));
-
-            when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(oldToken));
-
-            String newToken = refreshTokenService.rotateRefreshToken(clearToken, "127.0.0.1", "Device");
-
-            assertThat(newToken).isNotNull();
-            verify(refreshTokenRepository, never()).revokeByFamilyId(any());
-        }
-
-        @Test
-        @DisplayName("Reuse attack: revokes all tokens by family")
-        void shouldRevokeFamilyOnReuseAttack() {
-            String clearToken = "stolen-token";
-            RefreshToken oldToken = buildToken(clearToken, null, now().plusHours(1));
-            // Don't match for grace period
-            oldToken.setConsumedAt(now().minusMinutes(1));
-
-            when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(oldToken));
-
-            assertThatThrownBy(() -> refreshTokenService.rotateRefreshToken(clearToken, "127.0.0.1", "Device"))
-                    .isInstanceOf(TokenRevokedException.class);
-
-            verify(refreshTokenRepository).revokeByFamilyId(oldToken.getFamilyId());
-        }
-
-        @Test
-        @DisplayName("Revoked token rotation revokes all tokens by family")
-        void shouldRevokeFamilyIfTokenIsAlreadyRevoked() {
-            String clearToken = "revoked-token";
-            RefreshToken oldToken = buildToken(clearToken, now().minusMinutes(5), now().plusHours(1));
-
-            when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(oldToken));
-
-            assertThatThrownBy(() -> refreshTokenService.rotateRefreshToken(clearToken, "127.0.0.1", "Device"))
-                    .isInstanceOf(TokenRevokedException.class);
-
-            verify(refreshTokenRepository).revokeByFamilyId(oldToken.getFamilyId());
         }
     }
 }

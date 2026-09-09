@@ -12,7 +12,6 @@ import com.spotilike.userservice.repository.UserRepository;
 import com.spotilike.userservice.util.TokenHashUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -116,7 +115,7 @@ public class RefreshTokenService {
         if (userId != null && !token.getUser().getId().equals(userId)) {
             log.warn("SECURITY: User {} tried to revoke sessions for token belonging to user {}",
                     userId, token.getUser().getId());
-            throw new AccessDeniedException("You don't have permission to manage this session");
+            throw new TokenNotValidException();
         }
 
         // Reuse of token detection
