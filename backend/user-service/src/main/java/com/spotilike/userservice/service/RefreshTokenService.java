@@ -45,7 +45,8 @@ public class RefreshTokenService {
 
     @Transactional(readOnly = true)
     public Optional<RefreshToken> findByToken(String clearToken) {
-        return lookupByToken(clearToken);
+        return refreshTokenRepository
+                .findByTokenHash(TokenHashUtil.hash(clearToken));
     }
 
     @Transactional
@@ -152,7 +153,8 @@ public class RefreshTokenService {
 
     @Transactional
     public void revokeAllUserTokens(Long userId) {
-        revokeAllTokens(userId);
+        int count = refreshTokenRepository.revokeAllByUserId(userId);
+        log.info("Revoke all: Revoked {} token(s) for user {}", count, userId);
     }
 
     @Transactional
@@ -165,10 +167,5 @@ public class RefreshTokenService {
     private Optional<RefreshToken> lookupByToken(String clearToken) {
         return refreshTokenRepository
                 .findByTokenHash(TokenHashUtil.hash(clearToken));
-    }
-
-    private void revokeAllTokens(Long userId) {
-        int count = refreshTokenRepository.revokeAllByUserId(userId);
-        log.info("Revoke all: Revoked {} token(s) for user {}", count, userId);
     }
 }
