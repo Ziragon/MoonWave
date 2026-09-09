@@ -10,7 +10,6 @@ import com.spotilike.userservice.exception.resource.UserNotFoundException;
 import com.spotilike.userservice.repository.RefreshTokenRepository;
 import com.spotilike.userservice.repository.UserRepository;
 import com.spotilike.userservice.util.TokenHashUtil;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
@@ -24,16 +23,25 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class RefreshTokenService {
 
     private final RefreshTokenRepository refreshTokenRepository;
     private final UserRepository userRepository;
     private final Clock clock;
+    private final long refreshExpiration;
 
-    @Value("${application.security.jwt.refresh-token.expiration}")
-    private long refreshExpiration;
+    public RefreshTokenService(
+            RefreshTokenRepository refreshTokenRepository,
+            UserRepository userRepository,
+            Clock clock,
+            @Value("${application.security.jwt.refresh-token.expiration}") long refreshExpiration) {
+
+        this.refreshTokenRepository = refreshTokenRepository;
+        this.userRepository = userRepository;
+        this.clock = clock;
+        this.refreshExpiration = refreshExpiration;
+    }
 
     @Transactional(readOnly = true)
     public Optional<RefreshToken> findByToken(String clearToken) {
@@ -97,6 +105,7 @@ public class RefreshTokenService {
     }
 
     public RefreshToken validateRefreshToken(Long userId, String clearToken) {
+
         RefreshToken token = lookupByToken(clearToken)
                 .orElseThrow(() -> {
                     log.warn("Refresh token not found");
