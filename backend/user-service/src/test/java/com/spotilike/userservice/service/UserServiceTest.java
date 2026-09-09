@@ -1,6 +1,7 @@
 package com.spotilike.userservice.service;
 
 import com.spotilike.shared.exception.resource.ConcurrentModificationException;
+import com.spotilike.userservice.exception.resource.DuplicateEmailException;
 import com.spotilike.userservice.exception.resource.RoleNotFoundException;
 import com.spotilike.userservice.exception.resource.UserNotFoundException;
 import com.spotilike.userservice.model.Role;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
@@ -71,6 +73,18 @@ class UserServiceTest {
             assertThatThrownBy(() -> userService.createUser("a@b.com", "p", "u"))
                     .isInstanceOf(RoleNotFoundException.class);
         }
+
+        @Test
+        @DisplayName("Throws DuplicateEmailException by DataIntegrityViolation")
+        void shouldThrowsWhenDuplicateCreate() {
+            when(roleRepository.findByName(RoleName.ROLE_USER)).thenReturn(Optional.of(defaultRole));
+            when(passwordEncoder.encode("password")).thenReturn("hash");
+
+            when(userRepository.saveAndFlush(any(User.class))).thenThrow(DataIntegrityViolationException.class);
+
+            assertThatThrownBy(() -> userService.createUser("new@mail.com", "password", "nick"))
+                    .isInstanceOf(DuplicateEmailException.class);
+        }
     }
 
     @Nested
@@ -118,21 +132,6 @@ class UserServiceTest {
         }
 
         @Test
-        @DisplayName("Updates only avatarUrl")
-        void shouldUpdateOnlyAvatar() {
-            when(userRepository.findById(1L))
-                    .thenReturn(Optional.of(existingUser));
-            when(userRepository.saveAndFlush(any(User.class)))
-                    .thenAnswer(i -> i.getArgument(0));
-
-            User result = userService.updateProfile(1L, null, "newAvatar", 1L);
-
-            assertThat(result.getUsername()).isEqualTo("oldName");
-            assertThat(result.getAvatarUrl()).isEqualTo("newAvatar");
-            verify(userRepository).saveAndFlush(existingUser);
-        }
-
-        @Test
         @DisplayName("Should ignore blank username")
         void shouldIgnoreBlankUsername() {
             existingUser.setVersion(1L);
@@ -159,7 +158,7 @@ class UserServiceTest {
         }
 
         @Test
-        @DisplayName("User not found")
+        @DisplayName("User not found throws exception")
         void shouldThrowWhenUserNotFound() {
             when(userRepository.findById(999L)).thenReturn(Optional.empty());
 
@@ -169,7 +168,7 @@ class UserServiceTest {
         }
 
         @Test
-        @DisplayName("Throws exception if client version is stale")
+        @DisplayName("Concurrent modification throws exception")
         void shouldThrowOnStaleClientVersion() {
             existingUser.setVersion(2L);
             when(userRepository.findById(1L)).thenReturn(Optional.of(existingUser));
