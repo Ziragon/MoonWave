@@ -6,11 +6,15 @@ spring:
     active: ${SPRING_PROFILES_ACTIVE:dev}
 
   flyway:
-    enabled: true
+    enabled: false
     locations:
       - "classpath:db/migration"
     baseline-on-migrate: true
     default-schema: public
+
+  liquibase:
+    enabled: true
+    change-log: classpath:db/changelog/db.changelog-master.xml
 
   jpa:
     hibernate:

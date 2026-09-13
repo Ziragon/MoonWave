@@ -36,6 +36,7 @@ boot-starter-data-jpa           = { module = "org.springframework.boot:spring-bo
 boot-starter-data-redis         = { module = "org.springframework.boot:spring-boot-starter-data-redis", version.ref = "springBoot" }
 boot-starter-security           = { module = "org.springframework.boot:spring-boot-starter-security", version.ref = "springBoot" }
 boot-starter-flyway             = { module = "org.springframework.boot:spring-boot-starter-flyway", version.ref = "springBoot" }
+boot-starter-liquibase          = { module = "org.springframework.boot:spring-boot-starter-liquibase", version.ref = "springBoot" }
 boot-starter-test               = { module = "org.springframework.boot:spring-boot-starter-test", version.ref = "springBoot" }
 boot-webtestclient              = { module = "org.springframework.boot:spring-boot-webtestclient", version.ref = "springBoot" }
 boot-starter-webmvc-test        = { module = "org.springframework.boot:spring-boot-starter-webmvc-test", version.ref = "springBoot" }
@@ -61,6 +62,7 @@ jackson-annotations             = { module = "com.fasterxml.jackson.core:jackson
 postgresql                      = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
 flyway-core                     = { module = "org.flywaydb:flyway-core", version.ref = "flyway" }
 flyway-postgres                 = { module = "org.flywaydb:flyway-database-postgresql", version.ref = "flyway" }
+liquibase-core                  = { module = "org.liquibase:liquibase-core" }
 
 # JWT
 jjwt-api                        = { module = "io.jsonwebtoken:jjwt-api", version.ref = "jjwt" }
@@ -81,9 +83,11 @@ reactor-test                    = { module = "io.projectreactor:reactor-test", v
 database = [
     "boot-starter-data-jpa",
     "boot-starter-flyway",
+    "boot-starter-liquibase",
     "postgresql",
     "flyway-core",
-    "flyway-postgres"
+    "flyway-postgres",
+    "liquibase-core"
 ]
 
 # Shared libs
