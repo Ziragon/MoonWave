@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="002-insert-default-roles" author="ziragon">
+        <comment>Initial base roles insert</comment>
+        <sql dbms="postgresql">
+            INSERT INTO roles (name)
+            VALUES ('ADMIN'),
+                   ('USER')
+                ON CONFLICT (name) DO NOTHING;
+        </sql>
+        <rollback>
+            DELETE FROM roles WHERE name IN ('ADMIN', 'USER');
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>
