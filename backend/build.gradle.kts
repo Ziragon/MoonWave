@@ -1,13 +1,9 @@
 plugins {
     alias(libs.plugins.spring.boot) apply false
-    alias(libs.plugins.spring.dependency.management) apply false
 }
 
 subprojects {
-    apply(plugin = "java")
-    apply(plugin = "java-library")
-
-    apply(plugin = "io.spring.dependency-management")
+    pluginManager.apply("java-library")
 
     group = "com.spotilike"
     version = "1.0.0-SNAPSHOT"
@@ -16,10 +12,12 @@ subprojects {
         mavenCentral()
     }
 
-    configure<io.spring.gradle.dependencymanagement.dsl.DependencyManagementExtension> {
-        imports {
-            mavenBom(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
-        }
+    dependencies {
+        "implementation"(platform(rootProject.libs.spring.boot.bom))
+        "implementation"(platform(rootProject.libs.spring.cloud.bom))
+
+        "annotationProcessor"(platform(rootProject.libs.spring.boot.bom))
+        "testRuntimeOnly"("org.junit.platform:junit-platform-launcher")
     }
 
     configure<JavaPluginExtension> {
@@ -28,20 +26,16 @@ subprojects {
         }
     }
 
-    tasks.withType<JavaCompile> {
+    tasks.withType<JavaCompile>().configureEach {
         options.encoding = "UTF-8"
         options.compilerArgs.add("-parameters")
     }
 
-    tasks.withType<Javadoc> {
+    tasks.withType<Javadoc>().configureEach {
         options.encoding = "UTF-8"
     }
 
-    tasks.withType<Test> {
+    tasks.withType<Test>().configureEach {
         useJUnitPlatform()
-    }
-
-    dependencies {
-        "testRuntimeOnly"("org.junit.platform:junit-platform-launcher")
     }
 }

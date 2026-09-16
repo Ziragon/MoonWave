@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.spring.boot)
-    alias(libs.plugins.spring.dependency.management)
 }
 
 dependencies {
@@ -8,8 +7,7 @@ dependencies {
     annotationProcessor(libs.lombok)
 
     implementation(libs.boot.starter)
-    implementation(libs.bundles.database)
-    implementation(libs.bundles.security)
+    implementation(libs.bundles.database.liquibase)
 
     testImplementation(libs.boot.starter.test)
 }
