@@ -47,3 +47,9 @@
 | **[Базы данных и хранилища](docs/DATABASE.md)** | Схемы таблиц PostgreSQL, структура бакетов MinIO, ключи Redis и ER-диаграммы |
 | **[Контракты и события](docs/CONTRACTS.md)** | Таблица маршрутизации, структура JWT, внутренние заголовки, формат ошибок, схемы gRPC и Kafka |
 | **[Roadmap](docs/ROADMAP.md)** | Поэтапный план разработки от инфраструктуры и MVP до нагрузочного исследования в Kubernetes |
+
+## License
+
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue?style=flat)](LICENSE)
+
+Licensed under the [GNU AGPLv3](LICENSE). Copyright (C) 2026 Ziragon.
