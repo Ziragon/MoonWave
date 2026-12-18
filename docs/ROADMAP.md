@@ -11,7 +11,7 @@
 ### Задачи
 - [ ] Зафиксировать требования (MoSCoW), архитектуру сервисов, схемы БД и контракты событий/API.
 - [ ] Подготовить базовый **OpenAPI 3.x** контракт ядра и зафиксировать единый JSON-формат ошибок для Go и Java сервисов.
-- [ ] Настроить `docker-compose.dev.yml`: PostgreSQL 17 (4 логические БД), Redis, MinIO с тремя бакетами (`public`, `raw` с ILM-очисткой, `hls`), Kafka KRaft, Caddy.
+- [ ] Настроить `docker-compose.dev.yml`: PostgreSQL 17 (4 логические БД), Redis, MinIO с тремя бакетами (`public`, `raw` с ILM-очисткой, приватный `hls` и сервисный read-only ключ для `xcaddy`), Kafka KRaft, Caddy.
 - [ ] Подготовить каркасы сервисов и общие Java-библиотеки (`shared-security`, `shared-exception`).
 - [ ] Настроить базовые CI-пайплайны в GitHub Actions (сборка, тесты, публикация образов в GHCR).
 
@@ -23,15 +23,16 @@
 
 ### Задачи
 - [ ] **User Service (Auth & Sessions):**
-  - [ ] Миграции схемы `user_db` на Liquibase.
+  - [ ] Миграции схемы `user_db` на Liquibase (`TIMESTAMPTZ`, индексы по `tokens.user_id` и `family_id`).
   - [ ] Регистрация, логин, выдача пары токенов (`Authorization: Bearer` + `HttpOnly` Cookie для refresh).
   - [ ] Подпись Access JWT асимметричным ключом (RS256) и публикация JWKS.
   - [ ] Ротация refresh-токенов с отслеживанием `family_id` и Redis grace period; эндпоинты `logout`, `logout-all`, `logout-others`.
 - [ ] **User Service (Profile & Admin):**
-  - [ ] Профиль пользователя (`GET/PATCH /api/v1/users/me`), выдача Presigned PUT URL (с подписью MIME и `Content-Length`) для загрузки аватара в бакет `public`, список активных сессий.
+  - [ ] Профиль пользователя (`GET/PATCH /api/v1/users/me`), список активных сессий.
+  - [ ] Загрузка аватара по иммутабельному ключу `avatars/users/{userId}/{uuid}.ext`: выдача Presigned PUT на публичный `Host` Caddy и подтверждение загрузки при `PATCH` (проверка префикса ключа + `HeadObject` в бакете `public`).
   - [ ] Админ-эндпоинты: поиск и список пользователей, блокировка/разблокировка (обновление `blocked_until`, отзыв всех сессий в БД и запись `blocked:user:{userId}` в Redis с TTL access-токена).
 - [ ] **Gateway Service (Go):**
-  - [ ] Проксирование маршрутов, CORS, генерация/проброс `X-Request-Id`, передача `X-Gateway-Secret`, `X-User-Id` и `X-User-Roles`.
+  - [ ] Проксирование маршрутов, CORS, очистка входящих `X-User-*`, генерация/проброс `X-Request-Id`, передача `X-Gateway-Secret`, `X-User-Id` и `X-User-Roles`.
   - [ ] Валидация Access JWT по публичному ключу (RS256/JWKS).
   - [ ] Redis Rate Limiting и проверка `blocked:user:{userId}` в одном пайплайне.
   - [ ] Агрегированный Swagger UI и технические пробы (`/healthz`, `/readyz`).
@@ -40,41 +41,40 @@
 
 ## Этап 2: Базовый каталог и защищённый HLS-стриминг (`catalog-service`, `xcaddy`, `streaming-service`)
 
-**Цель:** реализовать первый сквозной сценарий прослушивания - от чтения каталога до адаптивной раздачи HLS из приватного бакета `hls` в обход микросервисов.
+**Цель:** реализовать первый сквозной сценарий прослушивания - от чтения каталога до адаптивной раздачи HLS из приватного бакета `hls` через `xcaddy` в обход микросервисов.
 
 ### Задачи
 - [ ] **Catalog Service (Read Core):**
   - [ ] Миграции схемы `catalog_db` на Liquibase.
   - [ ] Жизненный цикл сущностей: `publication_status` у артистов, альбомов и треков; `processing_status` у треков.
-  - [ ] Публичные эндпоинты чтения (главная, артист с учётом совместных релизов `album_artists`, альбом, трек, жанры) - выдача только `PUBLISHED` контента для гостей и авторизованных пользователей.
-  - [ ] gRPC-сервис `GetTrackAvailability(trackId)` для проверки доступности, `hls_prefix` и длительности трека.
+  - [ ] Публичные эндпоинты чтения (главная, артист с учётом совместных релизов `album_artists`, альбом, трек, жанры) - выдача только `PUBLISHED` контента.
+  - [ ] gRPC-сервис `GetTrackAvailability(trackId)` для проверки доступности, версионированного `hls_prefix` и длительности трека.
 - [ ] **Custom Caddy (`xcaddy`):**
-  - [ ] Разработать HTTP-middleware плагин на Go для валидации подписи и `exp` куки `stream_token` и сверки `trackId` из URL со скользящим окном до 2 `trackId`.
-  - [ ] Настроить multi-stage `Dockerfile` (`caddy:2-builder`): раздача `/public/*` из бакета `public`, защищённая раздача `/tracks/*` из приватного бакета `hls` и проксирование Presigned PUT.
+  - [ ] Разработать Go-middleware плагин для `/tracks/{trackId}/{jobId}/*`: проверка подписи и `exp` куки `stream_token`, сверка `{trackId}` с окном `claims.tracks`, перезапись пути в `/hls/tracks/...` и `r.Host` на хост MinIO, очистка клиентских `Cookie`/`Authorization` и подпись запроса сервисными ключами по AWS SigV4 (`UNSIGNED-PAYLOAD`).
+  - [ ] Настроить `Dockerfile` (`caddy:2-builder`) и `Caddyfile`: раздача `/public/*`, защищённая раздача `/tracks/*` без перезаписи подписанного `Host`, проксирование Presigned PUT (`/raw/*`, `/public/*`) с сохранением клиентского `Host` и поддержкой CORS `OPTIONS`.
 - [ ] **Streaming Service (Go):**
-  - [ ] Эндпоинт `GET /api/v1/tracks/{id}/stream` (строго для авторизованных пользователей).
-  - [ ] Безопасная обработка `?keepTrackId={prevId}`: перенос `prevId` в новый токен только при его наличии в предыдущей валидной куке `stream_token` и отсутствии блокировки в кэше.
-  - [ ] Кэширование доступности треков в Redis (`track:avail:{trackId}`, fallback по gRPC в Catalog, инвалидация по Kafka-событиям `catalog.track.*`).
-  - [ ] Выпуск `stream_token` в `Set-Cookie` (`Path=/tracks/`, `HttpOnly`, динамический `exp`) и отдача `master.m3u8` из бакета `hls`.
+  - [ ] Эндпоинт `GET /api/v1/tracks/{id}/stream` (строго для авторизованных пользователей, без прямого обращения сервиса к MinIO).
+  - [ ] Кэширование доступности треков в Redis (`track:avail:{trackId}`, fallback по gRPC в Catalog, обновление и инвалидация по единому топику `catalog.track.availability`).
+  - [ ] Выпуск `stream_token` в `Set-Cookie` (`Path=/`, `HttpOnly`, `SameSite=Lax`, динамический `exp`), валидация `?keepTrackId={prevId}` по пришедшей старой куке `stream_token` и статусу в кэше, возврат JSON `{ manifestUrl, playSessionId }`.
 
 ---
 
-## Этап 3: Асинхронный медиа-пайплайн (`catalog-service`, `processing-service`)
+## Этап 3: Асинхронный медиа-пайплайн и кабинет менеджера (`catalog-service`, `processing-service`)
 
-**Цель:** реализовать прямую загрузку исходников, валидацию, транскодирование в многопрофильный HLS и публикацию релизов менеджерами артистов.
+**Цель:** реализовать кабинет артиста, прямую загрузку исходников, отказоустойчивое транскодирование в многопрофильный HLS и публикацию релизов.
 
 ### Задачи
-- [ ] **Catalog Service (Content Management & Upload):**
-  - [ ] CRUD карточек артистов, альбомов (владение через `primary_artist_id`, соавторы через `album_artists`) и треков с проверкой прав `OWNER` / `MANAGER` (управление со-менеджерами доступно только `OWNER`; CRUD справочника жанров - только `ROLE_ADMIN`).
-  - [ ] Генерация Presigned PUT URL с проверкой whitelist MIME-типов и лимита размера через подписанные заголовки `Content-Type` и `Content-Length` (аудио в бакет `raw`, обложки и аватары артистов в бакет `public`).
-  - [ ] Консьюмер событий `processing.completed` и `processing.failed` для обновления `processing_status`, `duration_sec` и `hls_prefix`.
-  - [ ] Публикация и снятие с публикации релизов (запрет публикации при `processing_status != READY`); отправка событий `catalog.track.available` и `catalog.release.published` в Kafka.
+- [ ] **Catalog Service (Studio & Upload):**
+  - [ ] Защищённый контур кабинета менеджера `/api/v1/studio/*` для чтения своих черновиков (`DRAFT`, `UNPUBLISHED`) и треков в обработке (`PENDING_UPLOAD`, `PROCESSING`, `FAILED`), CRUD карточек артистов, альбомов (`primary_artist_id` + `album_artists`) и треков с проверкой прав `OWNER` / `MANAGER` (CRUD справочника жанров - только `ROLE_ADMIN`).
+  - [ ] Генерация Presigned PUT URL на публичный `Host` Caddy с подписью `Content-Type` и `Content-Length` (аудио в `raw`, обложки и аватары артистов по иммутабельным UUID-ключам в `public` с подтверждением через `PATCH` + проверка префикса и `HeadObject`).
+  - [ ] Консьюмер единого топика `processing.status` для последовательного обновления `processing_status` (`PROCESSING` -> `READY` | `FAILED`), `duration_sec` и версионированного `hls_prefix`.
+  - [ ] Публикация и снятие с публикации (`UNPUBLISHED`) релизов (запрет публикации при `processing_status != READY`); отправка событий в `catalog.track.availability` (включая fan-out по трекам при снятии альбома) и `catalog.release.published`.
 - [ ] **Processing Service (Go Worker):**
   - [ ] Настройка MinIO bucket notification (`raw`) -> Kafka-топик `upload.completed`.
-  - [ ] Схема `processing_db` (`processing_jobs`) с обеспечением идемпотентности по `UNIQUE (track_id, source_etag)` и сохранением диагностики ошибок.
-  - [ ] Скачивание исходника из `raw` и валидация через `ffprobe` (формат, аудиокодек, длительность).
-  - [ ] Транскодирование FFmpeg в многопрофильный HLS (`master.m3u8` + варианты битрейта), выгрузка в бакет `hls` (`tracks/{id}/`), очистка временных файлов.
-  - [ ] Ограничение числа автоматических повторов и публикация `processing.failed` при неустранимой ошибке, исключающая зависание трека в `PROCESSING`.
+  - [ ] Схема `processing_db` (`processing_jobs`): идемпотентность по `UNIQUE (track_id, source_etag)`, аренда задачи `locked_until`, хранение `duration_sec` и `hls_prefix` для повторной отправки статуса при редоставке без Outbox.
+  - [ ] Публикация `processing.status` (`PROCESSING`), скачивание исходника из `raw` и валидация через `ffprobe`.
+  - [ ] Транскодирование FFmpeg в многопрофильный HLS с относительными путями внутри `master.m3u8`, выгрузка в `hls/tracks/{trackId}/{jobId}/`, очистка `/tmp`, публикация `processing.status` (`COMPLETED`) и последующий коммит offset в Kafka.
+  - [ ] Минутный фоновый sweeper-тикер (`FOR UPDATE SKIP LOCKED` по `status = 'PROCESSING' AND locked_until < NOW()`) для перезапуска зависших после OOM задач или перевода их в `FAILED` при исчерпании `retry_count`.
 
 ---
 
@@ -86,32 +86,31 @@
 - [ ] **Полнотекстовый поиск:** поиск по трекам, альбомам и исполнителям в `catalog-service` на базе `TSVECTOR` и PostgreSQL `GIN`-индексов с пагинацией и фильтрацией неопубликованного контента.
 - [ ] **Личная медиатека:**
   - [ ] Идемпотентные реакции на треки (`LIKE` / `DISLIKE`).
-  - [ ] Личные плейлисты: CRUD, управление составом и позициями треков, уровни видимости (`PRIVATE`, `PUBLIC`, `BY_LINK`), загрузка обложки.
+  - [ ] Личные плейлисты: CRUD, управление составом и позициями треков (`INDEX (playlist_id, position)`), уровни видимости (`PRIVATE`, `PUBLIC`, `BY_LINK`), загрузка и подтверждение обложки.
 - [ ] **Базовые рекомендации (Content-based):**
   - [ ] Блок "Похожие треки" и стартовые подборки на основе пересечения жанров и исполнителей.
   - [ ] Фолбэк для новых пользователей на популярные и свежие релизы.
 - [ ] **Администрирование и модерация:**
   - [ ] Создание и верификация карточек исполнителей, назначение первичного `OWNER`.
-  - [ ] Блокировка и разблокировка треков, альбомов и исполнителей с веерной публикацией `catalog.track.blocked` по всем затронутым трекам для очистки Redis-кэша стриминга.
+  - [ ] Блокировка и разблокировка треков, альбомов и исполнителей с веерной публикацией `available: false/true` в топик `catalog.track.availability` по всем затронутым трекам.
 
 ---
 
-## Этап 5: История прослушиваний, гибридные рекомендации и эксплуатация
+## Этап 5: История прослушиваний, гибридные рекомендации и гарантии консистентности
 
-**Цель:** реализовать персонализацию, историю воспроизведения, эксплуатационные инструменты админа и механизмы отказоустойчивости (`Should Have`).
+**Цель:** реализовать персонализацию, историю воспроизведения, эксплуатационные инструменты админа и повышенную надёжность (`Should Have`).
 
 ### Задачи
 - [ ] **Сессии и история прослушиваний (`streaming-service`):**
-  - [ ] Выдача `X-Play-Session-Id` при старте стрима и хранение сессии `play_session:{sessionId}` в Redis (с флагом однократного зачёта `counted`).
-  - [ ] Эндпоинт `POST /api/v1/playback/events` (поддержка батчей и `sendBeacon`): проверка подлинности сессии, порога зачёта прослушивания (30 сек или 50% длительности) и `UPSERT` прогресса в `playback_history`.
-  - [ ] Однократная отправка подтверждённого прослушивания в топик `playback.events` для обновления `play_count` и скоринга в `Catalog Service`.
+  - [ ] Создание Redis Hash `play_session:{sessionId}` при старте стрима (без поля `counted`).
+  - [ ] Эндпоинт `POST /api/v1/playback/events` (поддержка батчей и `sendBeacon`): проверка сессии, `UPSERT` прогресса в `playback_history` и атомарный зачёт прослушивания через `HSETNX play_session:{sessionId} counted 1` при достижении порога (30 сек или 50% длительности) с однократной отправкой `PLAY_CONFIRMED` в `playback.events`.
   - [ ] Эндпоинты `GET /api/v1/playback/history` и чтения сохранённых позиций для блока "Продолжить слушать".
-- [ ] **Гибридные рекомендации (`catalog-service`):**
-  - [ ] Агрегация явных (лайки, дизлайки, плейлисты) и неявных (прослушивания, скипы) сигналов в `user_track_scores`.
-  - [ ] Фоновый пересчёт матрицы косинусной близости треков `track_similarities`.
-  - [ ] Гибридное ранжирование с возвратом причины рекомендации.
+- [ ] **Консистентность событий и гибридные рекомендации (`catalog-service`):**
+  - [ ] Transactional Outbox (`outbox_events`) в `catalog_db` для гарантированной отправки `catalog.track.availability` при публикации, снятии и массовой блокировке контента.
+  - [ ] Идемпотентный консьюмер `playback.events` (дедупликация через `processed_events` в одной транзакции с инкрементом `play_count` и записью в `user_track_scores`).
+  - [ ] Фоновый пересчёт матрицы косинусной близости треков `track_similarities` и гибридное ранжирование с возвратом причины рекомендации.
 - [ ] **Эксплуатация медиа-пайплайна (`processing-service` + `gateway-service`):**
-  - [ ] Внутренние admin-эндпоинты `GET /api/v1/admin/processing-jobs` (фильтрация по статусу) и `POST /api/v1/admin/processing-jobs/{id}/retry` для безопасного перезапуска обработки из исходника в бакете `raw`.
+  - [ ] Внутренние admin-эндпоинты `GET /api/v1/admin/processing-jobs` и `POST /api/v1/admin/processing-jobs/{id}/retry` для перезапуска существующей `FAILED`-задачи с инкрементом `retry_count` из исходника в бакете `raw`.
 - [ ] **Надёжность, кэш и трассировка:**
   - [ ] Таймауты и Circuit Breaker в `gateway-service`, кэширование горячих метаданных в `catalog-service`, мягкое удаление аккаунта (`deleted_at`).
   - [ ] Сквозная распределённая трассировка через OpenTelemetry + Grafana Tempo / Jaeger.
@@ -129,8 +128,8 @@
   - [ ] Дашборды Grafana: RPS, p95/p99 latency, потребление CPU/RAM, JVM/Go runtime, Kafka consumer lag, статус задач обработки.
 - [ ] **Тестовый контур:** проверка покрытия критических сценариев (unit-тесты, интеграционные тесты с Testcontainers, сквозной тест загрузки и транскодирования).
 - [ ] **Нагрузочное исследование (k6):**
-  - [ ] Реализовать в `streaming-service` переключаемый режим прямого проксирования HLS-сегментов для контрольного эксперимента.
-  - [ ] Провести серию прогонов **k6** с экспортом в Prometheus (`remote-write`), сравнив доставку сегментов **через `streaming-service`** и **напрямую через `xcaddy` + MinIO (`hls`)**.
+  - [ ] Реализовать в `streaming-service` переключаемый режим прямого проксирования HLS-сегментов из бакета `hls` для контрольного эксперимента.
+  - [ ] Провести серию прогонов **k6** с экспортом в Prometheus (`remote-write`), сравнив доставку сегментов **через `streaming-service`** и **напрямую через `xcaddy` (JWT + SigV4) + MinIO (`hls`)**.
   - [ ] Зафиксировать конфигурацию стенда, профили нагрузки и итоговые графики (пропускная способность, задержки, утилизация CPU и памяти).
 
 ---

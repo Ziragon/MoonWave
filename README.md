@@ -27,12 +27,12 @@
 
 | Компонент | Технологии | Назначение |
 | :--- | :--- | :--- |
-| **Edge Proxy** | Caddy (`xcaddy` + Go-плагин) | Входной периметр, проверка `stream_token` для раздачи приватного HLS, маршрутизация API и S3 Presigned PUT |
+| **Edge Proxy** | Caddy (`xcaddy` + Go-плагин) | Входной периметр, проверка `stream_token` и подпись AWS SigV4 для раздачи приватного HLS, маршрутизация API и S3 Presigned PUT |
 | **API Gateway** | Go 1.26 (`chi`) | Проверка Access JWT (RS256/JWKS), Redis Rate Limiting, мгновенная блокировка сессий, Circuit Breaker |
 | **User Service** | Java 25, Spring Boot, Liquibase | Учётные записи, ротация refresh-токенов (`family_id` + grace period), сессии, профиль, роли `ROLE_USER` / `ROLE_ADMIN` |
 | **Catalog Service** | Java 25, Spring Boot, Liquibase | Исполнители, менеджеры (`OWNER` / `MANAGER`), альбомы и совместные релизы, треки, поиск (PostgreSQL GIN), плейлисты, рекомендации, модерация |
 | **Processing Service** | Go 1.26, FFmpeg | Идемпотентная валидация исходников из бакета `raw`, транскодирование в HLS (бакет `hls`), admin API для перезапуска сбойных задач |
-| **Streaming Service** | Go 1.26 | Авторизация старта воспроизведения, кэш доступности треков в Redis (fallback по gRPC), выпуск `stream_token`, учёт и история прослушиваний |
+| **Streaming Service** | Go 1.26 | Авторизация старта воспроизведения (без обращения к S3), кэш доступности треков в Redis (fallback по gRPC), выпуск `stream_token` и `manifestUrl`, учёт и история прослушиваний |
 
 Хранение данных разделено по принципу **Database per Service** (4 изолированные БД в PostgreSQL 17), объектное хранилище MinIO сегментировано на бакеты `public` (обложки и аватары), `raw` (исходники аудио) и `hls` (приватные HLS-плейлисты и чанки).
 

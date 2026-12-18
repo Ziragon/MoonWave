@@ -1,6 +1,6 @@
 # MoonWave - схема баз данных и хранилищ
 
-Хранение данных организовано по принципу **Database per Service**: сервисы используют единый инстанс PostgreSQL 17 с разделением на 4 изолированные логические базы данных (`user_db`, `catalog_db`, `processing_db`, `streaming_db`). Межсервисные связи являются логическими (по ID) без физических `FOREIGN KEY` между базами.
+Хранение данных организовано по принципу **Database per Service**: сервисы используют единый инстанс PostgreSQL 17 с разделением на 4 изолированные логические базы данных (`user_db`, `catalog_db`, `processing_db`, `streaming_db`). Межсервисные связи являются логическими (по ID) без физических `FOREIGN KEY` между базами. Для корректной работы между JVM и Go-сервисами все временные метки хранятся в `TIMESTAMPTZ` (UTC).
 
 Документ описывает схему данных для контура `Must Have` и `Should Have`. Опциональные расширения уровня `Could Have` (подписки, уведомления, аудит) вынесены за рамки базовой схемы.
 
@@ -18,12 +18,12 @@
 | `email` | `VARCHAR(255)` | `NOT NULL`, partial `UNIQUE` (`WHERE deleted_at IS NULL`) | Логин пользователя |
 | `password_hash` | `VARCHAR(255)` | `NOT NULL` | Хэш пароля |
 | `username` | `VARCHAR(50)` | `NOT NULL` | Отображаемое имя пользователя |
-| `avatar_url` | `VARCHAR(512)` | `NULL` | Ссылка на аватар в MinIO (бакет `public`) |
-| `blocked_until` | `TIMESTAMP` | `NULL` | Дата окончания блокировки (`NULL` - активен) |
-| `deleted_at` | `TIMESTAMP` | `NULL` | Отметка мягкого удаления аккаунта |
+| `avatar_url` | `VARCHAR(512)` | `NULL` | Подтверждённая ссылка на аватар в MinIO (бакет `public`) |
+| `blocked_until` | `TIMESTAMPTZ` | `NULL` | Дата окончания блокировки (`NULL` - активен) |
+| `deleted_at` | `TIMESTAMPTZ` | `NULL` | Отметка мягкого удаления аккаунта |
 | `version` | `BIGINT` | `NOT NULL DEFAULT 0` | Версия записи для оптимистичной блокировки |
-| `created_at` | `TIMESTAMP` | `NOT NULL DEFAULT NOW()` | Дата регистрации |
-| `updated_at` | `TIMESTAMP` | `NOT NULL DEFAULT NOW()` | Дата обновления |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Дата регистрации |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Дата обновления |
 
 ### `roles` и `user_roles`
 
@@ -35,22 +35,22 @@
 | Колонка | Тип | Ограничения | Описание |
 | :--- | :--- | :--- | :--- |
 | `id` | `BIGSERIAL` | `PK` | ID записи |
-| `user_id` | `BIGINT` | `FK -> users.id`, `NOT NULL` | Владелец сессии |
+| `user_id` | `BIGINT` | `FK -> users.id`, `NOT NULL`, `INDEX` | Владелец сессии (индекс для выборки и массового отзыва сессий) |
 | `family_id` | `UUID` | `NOT NULL`, `INDEX` | Идентификатор цепочки ротации refresh-токенов |
 | `token_hash` | `VARCHAR(64)` | `UNIQUE NOT NULL` | SHA-256 хэш refresh-токена |
 | `ip_address` | `VARCHAR(255)` | `NULL` | IP-адрес клиента |
 | `device_info` | `VARCHAR(255)` | `NULL` | User-Agent / устройство |
-| `expires_at` | `TIMESTAMP` | `NOT NULL` | Срок жизни токена |
-| `consumed_at` | `TIMESTAMP` | `NULL` | Время использования при ротации |
-| `revoked_at` | `TIMESTAMP` | `NULL` | Время принудительного отзыва |
-| `last_used_at` | `TIMESTAMP` | `NULL` | Последняя активность сессии |
-| `created_at` | `TIMESTAMP` | `NOT NULL DEFAULT NOW()` | Дата создания |
+| `expires_at` | `TIMESTAMPTZ` | `NOT NULL` | Срок жизни токена |
+| `consumed_at` | `TIMESTAMPTZ` | `NULL` | Время использования при ротации |
+| `revoked_at` | `TIMESTAMPTZ` | `NULL` | Время принудительного отзыва |
+| `last_used_at` | `TIMESTAMPTZ` | `NULL` | Последняя активность сессии |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Дата создания |
 
 ---
 
 ## 2. Catalog Service Database (`catalog_db`)
 
-Ответственность: метаданные каталога, права менеджеров артистов, полнотекстовый поиск (GIN), личная медиатека и рекомендации.
+Ответственность: метаданные каталога, права менеджеров артистов, полнотекстовый поиск (GIN), личная медиатека, рекомендации и гарантии доставки событий каталога.
 
 ### 2.1. Контент и управление артистами
 
@@ -62,23 +62,23 @@
 | `name` | `VARCHAR(120)` | `NOT NULL`, `INDEX` | Сценическое имя |
 | `slug` | `VARCHAR(140)` | `UNIQUE NOT NULL` | ЧПУ-идентификатор |
 | `bio` | `TEXT` | `NULL` | Описание исполнителя |
-| `avatar_url` | `VARCHAR(512)` | `NULL` | Ссылка на аватар в MinIO (бакет `public`) |
+| `avatar_url` | `VARCHAR(512)` | `NULL` | Подтверждённая ссылка на аватар в MinIO (бакет `public`) |
 | `publication_status` | `VARCHAR(20)` | `NOT NULL DEFAULT 'DRAFT'` | `DRAFT`, `PUBLISHED`, `UNPUBLISHED`, `BLOCKED` |
 | `is_verified` | `BOOLEAN` | `NOT NULL DEFAULT FALSE` | Признак верификации карточки администратором |
 | `search_vector` | `TSVECTOR` | `GIN INDEX` | Вектор для полнотекстового поиска по исполнителям |
-| `created_at` | `TIMESTAMP` | `NOT NULL DEFAULT NOW()` | Дата создания |
-| `updated_at` | `TIMESTAMP` | `NOT NULL DEFAULT NOW()` | Дата обновления |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Дата создания |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Дата обновления |
 
 #### `artist_managers`
 
-Связывает пользователей с карточками исполнителей для проверки прав на управление контентом.
+Связывает пользователей с карточками исполнителей для проверки прав в кабинете менеджера (`/api/v1/studio/*`).
 
 | Колонка | Тип | Ограничения | Описание |
 | :--- | :--- | :--- | :--- |
 | `artist_id` | `UUID` | `FK -> artists.id` | Исполнитель |
 | `user_id` | `BIGINT` | `NOT NULL`, `INDEX` | Логическая ссылка на `user_db.users.id` |
 | `access_role` | `VARCHAR(20)` | `NOT NULL` | `OWNER` (управляет контентом и со-менеджерами) или `MANAGER` (управляет контентом) |
-| `created_at` | `TIMESTAMP` | `NOT NULL DEFAULT NOW()` | Дата назначения |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Дата назначения |
 | **PK** | `(artist_id, user_id)` | | Составной первичный ключ |
 
 #### `albums`
@@ -92,15 +92,15 @@
 | `title` | `VARCHAR(150)` | `NOT NULL` | Название релиза |
 | `type` | `VARCHAR(20)` | `NOT NULL DEFAULT 'ALBUM'` | `SINGLE`, `EP`, `ALBUM` |
 | `release_date` | `DATE` | `NULL` | Дата выхода |
-| `cover_url` | `VARCHAR(512)` | `NULL` | Ссылка на обложку в MinIO (бакет `public`) |
+| `cover_url` | `VARCHAR(512)` | `NULL` | Подтверждённая ссылка на обложку в MinIO (бакет `public`) |
 | `publication_status` | `VARCHAR(20)` | `NOT NULL DEFAULT 'DRAFT'` | `DRAFT`, `PUBLISHED`, `UNPUBLISHED`, `BLOCKED` |
 | `search_vector` | `TSVECTOR` | `GIN INDEX` | Вектор для полнотекстового поиска по альбомам |
-| `created_at` | `TIMESTAMP` | `NOT NULL DEFAULT NOW()` | Дата создания |
-| `updated_at` | `TIMESTAMP` | `NOT NULL DEFAULT NOW()` | Дата обновления |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Дата создания |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Дата обновления |
 
 #### `tracks`
 
-Доступные битрейты HLS не дублируются в БД: единственным источником правды по профилям качества выступает `master.m3u8` в бакете `hls`.
+Доступные битрейты HLS не дублируются в БД: единственным источником правды по профилям качества выступает `master.m3u8`. Поле `hls_prefix` включает `jobId` (`tracks/{trackId}/{jobId}/`), что делает переключение на новую версию аудиофайла атомарным без перезаписи старых сегментов.
 
 | Колонка | Тип | Ограничения | Описание |
 | :--- | :--- | :--- | :--- |
@@ -111,20 +111,20 @@
 | `track_number` | `INT` | `NOT NULL` | Порядковый номер в альбоме |
 | `duration_sec` | `INT` | `NULL` | Длительность в секундах (заполняется после `ffprobe`) |
 | `explicit` | `BOOLEAN` | `NOT NULL DEFAULT FALSE` | Признак explicit content |
-| `hls_prefix` | `VARCHAR(255)` | `NULL` | Префикс HLS-файлов в бакете `hls` (`tracks/{id}/`) |
+| `hls_prefix` | `VARCHAR(255)` | `NULL` | Версионированный префикс HLS в бакете `hls` (`tracks/{trackId}/{jobId}/`) |
 | `processing_status` | `VARCHAR(20)` | `NOT NULL DEFAULT 'PENDING_UPLOAD'` | `PENDING_UPLOAD`, `PROCESSING`, `READY`, `FAILED` |
 | `publication_status` | `VARCHAR(20)` | `NOT NULL DEFAULT 'DRAFT'` | `DRAFT`, `PUBLISHED`, `UNPUBLISHED`, `BLOCKED` |
 | `play_count` | `BIGINT` | `NOT NULL DEFAULT 0` | Счётчик подтверждённых прослушиваний |
 | `search_vector` | `TSVECTOR` | `GIN INDEX` | Вектор для полнотекстового поиска по трекам |
-| `created_at` | `TIMESTAMP` | `NOT NULL DEFAULT NOW()` | Дата создания |
-| `updated_at` | `TIMESTAMP` | `NOT NULL DEFAULT NOW()` | Дата обновления |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Дата создания |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Дата обновления |
 
 #### Связующие таблицы каталога
 
-* `album_artists`: `PK (album_id, artist_id)` с `FK` на `albums.id` и `artists.id`, `display_order` (`INT NOT NULL DEFAULT 0`). Определяет всех исполнителей альбома (включая основного и соавторов) для отображения кредитов и дискографии на страницах артистов, не предоставляя соавторам прав на редактирование релиза.
-* `track_artists`: `PK (track_id, artist_id)` с `FK` на `tracks.id` и `artists.id`, `artist_type` (`MAIN`, `FEATURED`, `REMIXER`), `display_order` (`INT NOT NULL DEFAULT 0`).
+* `album_artists`: `PK (album_id, artist_id)` с `FK` на `albums.id` и `artists.id`, `INDEX (artist_id)`, `display_order` (`INT NOT NULL DEFAULT 0`). Определяет всех исполнителей альбома (основного и соавторов) для кредитов и дискографии без выдачи соавторам прав управления релизом.
+* `track_artists`: `PK (track_id, artist_id)` с `FK` на `tracks.id` и `artists.id`, `INDEX (artist_id)`, `artist_type` (`MAIN`, `FEATURED`, `REMIXER`), `display_order` (`INT NOT NULL DEFAULT 0`).
 * `genres`: `id` (`SERIAL PK`), `name` (`VARCHAR(50) UNIQUE NOT NULL`), `slug` (`VARCHAR(60) UNIQUE NOT NULL`). Редактируется только `ROLE_ADMIN`.
-* `track_genres`: `PK (track_id, genre_id)` с `FK` на `tracks.id` и `genres.id`. Привязка выполняется менеджерами основного исполнителя альбома.
+* `track_genres`: `PK (track_id, genre_id)` с `FK` на `tracks.id` и `genres.id`, `INDEX (genre_id)`. Привязка выполняется менеджерами основного исполнителя альбома.
 
 ---
 
@@ -135,9 +135,9 @@
 | Колонка | Тип | Ограничения | Описание |
 | :--- | :--- | :--- | :--- |
 | `user_id` | `BIGINT` | `NOT NULL` | Логическая ссылка на `user_db.users.id` |
-| `track_id` | `UUID` | `FK -> tracks.id` | Трек |
+| `track_id` | `UUID` | `FK -> tracks.id`, `INDEX` | Трек |
 | `reaction` | `VARCHAR(16)` | `NOT NULL` | `LIKE` или `DISLIKE` |
-| `created_at` | `TIMESTAMP` | `NOT NULL DEFAULT NOW()` | Дата реакции |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Дата реакции |
 | **PK** | `(user_id, track_id)` | | Гарантирует идемпотентность реакций |
 
 #### `playlists`
@@ -148,36 +148,36 @@
 | `owner_user_id` | `BIGINT` | `NOT NULL`, `INDEX` | Владелец плейлиста (`user_db.users.id`) |
 | `title` | `VARCHAR(150)` | `NOT NULL` | Название плейлиста |
 | `description` | `TEXT` | `NULL` | Описание плейлиста |
-| `cover_url` | `VARCHAR(512)` | `NULL` | Ссылка на обложку в MinIO (бакет `public`) |
+| `cover_url` | `VARCHAR(512)` | `NULL` | Подтверждённая ссылка на обложку в MinIO (бакет `public`) |
 | `visibility` | `VARCHAR(20)` | `NOT NULL DEFAULT 'PRIVATE'` | `PRIVATE`, `PUBLIC`, `BY_LINK` |
 | `version` | `BIGINT` | `NOT NULL DEFAULT 0` | Версия для оптимистичной блокировки |
-| `created_at` | `TIMESTAMP` | `NOT NULL DEFAULT NOW()` | Дата создания |
-| `updated_at` | `TIMESTAMP` | `NOT NULL DEFAULT NOW()` | Дата обновления |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Дата создания |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Дата обновления |
 
 #### `playlist_tracks`
 
 | Колонка | Тип | Ограничения | Описание |
 | :--- | :--- | :--- | :--- |
 | `playlist_id` | `UUID` | `FK -> playlists.id` | ID плейлиста |
-| `track_id` | `UUID` | `FK -> tracks.id` | ID трека |
+| `track_id` | `UUID` | `FK -> tracks.id`, `INDEX` | ID трека |
 | `position` | `INT` | `NOT NULL` | Порядковый номер трека в плейлисте |
-| `added_at` | `TIMESTAMP` | `NOT NULL DEFAULT NOW()` | Дата добавления |
-| **PK** | `(playlist_id, track_id)` | | Составной первичный ключ |
+| `added_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Дата добавления |
+| **PK** | `(playlist_id, track_id)` | | Индекс `INDEX (playlist_id, position)` для быстрой сортировки состава |
 
 ---
 
-### 2.3. Рекомендации
+### 2.3. Рекомендации и контур надёжности (`Should Have`, Этап 5)
 
 #### `user_track_scores`
 
 | Колонка | Тип | Ограничения | Описание |
 | :--- | :--- | :--- | :--- |
 | `user_id` | `BIGINT` | `NOT NULL` | ID пользователя (`user_db.users.id`) |
-| `track_id` | `UUID` | `FK -> tracks.id` | ID трека |
+| `track_id` | `UUID` | `FK -> tracks.id`, `INDEX` | ID трека |
 | `explicit_score` | `REAL` | `NOT NULL DEFAULT 0` | Явные сигналы (лайк, дизлайк, добавление в плейлист) |
 | `implicit_score` | `REAL` | `NOT NULL DEFAULT 0` | Неявные сигналы (подтверждённые прослушивания, скипы; clamped) |
 | `is_disliked` | `BOOLEAN` | `NOT NULL DEFAULT FALSE` | Жёсткий фильтр исключения из рекомендаций |
-| `updated_at` | `TIMESTAMP` | `NOT NULL DEFAULT NOW()` | Дата пересчёта |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Дата пересчёта |
 | **PK** | `(user_id, track_id)` | | Составной первичный ключ |
 
 #### `track_similarities`
@@ -189,33 +189,43 @@
 | `track_id` | `UUID` | `FK -> tracks.id` | Исходный трек |
 | `similar_track_id` | `UUID` | `FK -> tracks.id` | Похожий трек |
 | `score` | `REAL` | `NOT NULL` | Коэффициент близости `(0..1]` |
-| `updated_at` | `TIMESTAMP` | `NOT NULL DEFAULT NOW()` | Дата расчёта |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Дата расчёта |
 | **PK** | `(track_id, similar_track_id)` | | Индекс по `(track_id, score DESC)` |
+
+#### Служебные таблицы консистентности событий (Этап 5)
+
+* `outbox_events`: `id` (`UUID PK`), `topic` (`VARCHAR(100) NOT NULL`), `partition_key` (`VARCHAR(64) NOT NULL`), `payload` (`JSONB NOT NULL`), `created_at` (`TIMESTAMPTZ NOT NULL DEFAULT NOW()`), `published_at` (`TIMESTAMPTZ NULL`), partial `INDEX (created_at) WHERE published_at IS NULL`. Обеспечивает атомарную запись изменений статуса публикации/блокировки и событий `catalog.track.availability` без потери сообщений при падении сервиса.
+* `processed_events`: `event_id` (`UUID PK`), `processed_at` (`TIMESTAMPTZ NOT NULL DEFAULT NOW()`). Защищает консьюмер `playback.events` от двойного инкремента `play_count` и `user_track_scores` при повторной доставке из Kafka.
 
 ---
 
 ## 3. Processing Service Database (`processing_db`)
 
-Ответственность: идемпотентность воркеров транскодирования, отслеживание сбоев и диагностика для ручного перезапуска (`retry`) через admin API.
+Ответственность: идемпотентность воркеров транскодирования, аренда задач (`locked_until`), хранение результата для повторной публикации статуса без Outbox и диагностика ошибок.
 
 ### `processing_jobs`
 
-Уникальность пары `(track_id, source_etag)` позволяет отличать сетевые дубликаты Kafka-сообщений `upload.completed` от повторной загрузки нового аудиофайла менеджером в тот же `track_id`. При ручном `retry` администратором перезапускается существующая `FAILED`-запись с увеличением `retry_count`.
+* Уникальность `(track_id, source_etag)` отличает дубликаты `upload.completed` от загрузки новой версии файла.
+* Поля `duration_sec` и `hls_prefix` сохраняются в одной транзакции с `status = 'COMPLETED'`. Воркер коммитит offset Kafka только после отправки события `processing.status`: если процесс упал между коммитом в БД и отправкой в Kafka, при передоставке сообщения воркер читает готовые `duration_sec` и `hls_prefix` из строки БД и досылает событие без повторного транскодирования.
+* Фоновый sweeper-тикер (раз в минуту, `FOR UPDATE SKIP LOCKED`) находит зависшие задачи (`status = 'PROCESSING' AND locked_until < NOW()`) после аварийного завершения пода (например, OOM) и перезапускает их либо переводит в `FAILED` при исчерпании `retry_count`.
 
 | Колонка | Тип | Ограничения | Описание |
 | :--- | :--- | :--- | :--- |
-| `id` | `UUID` | `PK` (UUIDv7) | ID задачи |
+| `id` | `UUID` | `PK` (UUIDv7) | ID задачи (используется в `hls_prefix`: `tracks/{trackId}/{jobId}/`) |
 | `track_id` | `UUID` | `NOT NULL`, `INDEX` | Логическая ссылка на `catalog_db.tracks.id` |
 | `source_bucket` | `VARCHAR(100)` | `NOT NULL` | Исходный бакет MinIO (`raw`) |
 | `source_key` | `VARCHAR(255)` | `NOT NULL` | Ключ исходного аудиофайла (`{trackId}.audio`) |
 | `source_etag` | `VARCHAR(64)` | `NOT NULL` | ETag объекта S3 для идемпотентности загрузки |
 | `status` | `VARCHAR(20)` | `NOT NULL` | `PENDING`, `PROCESSING`, `COMPLETED`, `FAILED` |
 | `retry_count` | `INT` | `NOT NULL DEFAULT 0` | Счётчик попыток обработки |
+| `locked_until` | `TIMESTAMPTZ` | `NULL` | Срок аренды задачи активным воркером (`NOW() + 5m`) |
+| `duration_sec` | `INT` | `NULL` | Рассчитанная длительность трека (для идемпотентной досылки в Kafka) |
+| `hls_prefix` | `VARCHAR(255)` | `NULL` | Сформированный префикс в бакете `hls` (`tracks/{trackId}/{jobId}/`) |
 | `worker_pod` | `VARCHAR(100)` | `NULL` | Имя инстанса/пода воркера |
 | `error_message` | `TEXT` | `NULL` | Безопасное описание причины ошибки |
-| `created_at` | `TIMESTAMP` | `NOT NULL DEFAULT NOW()` | Время постановки задачи |
-| `updated_at` | `TIMESTAMP` | `NOT NULL DEFAULT NOW()` | Время последнего обновления |
-| **UNIQUE** | `(track_id, source_etag)` | | Защита от дублирующей обработки одной версии файла |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Время постановки задачи |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Время последнего обновления |
+| **UNIQUE** | `(track_id, source_etag)` | | Индекс `INDEX (status, locked_until)` для минутного sweeper-тикера |
 
 ---
 
@@ -225,19 +235,23 @@
 
 ### `playback_history`
 
-События прогресса в рамках одной сессии обновляют `listened_sec`, `last_position_sec` и `completion_type` по `ON CONFLICT (play_session_id) DO UPDATE`.
+События прогресса в рамках одной сессии обновляют `listened_sec`, `last_position_sec`, `completion_type` и `updated_at` по `ON CONFLICT (play_session_id) DO UPDATE`.
 
 | Колонка | Тип | Ограничения | Описание |
 | :--- | :--- | :--- | :--- |
 | `id` | `BIGSERIAL` | `PK` | ID записи |
 | `play_session_id` | `UUID` | `UNIQUE NOT NULL` | Ключ сессии воспроизведения (выдаётся при старте стрима) |
-| `user_id` | `BIGINT` | `NOT NULL`, `INDEX` | Логическая ссылка на `user_db.users.id` |
+| `user_id` | `BIGINT` | `NOT NULL` | Логическая ссылка на `user_db.users.id` |
 | `track_id` | `UUID` | `NOT NULL`, `INDEX` | Логическая ссылка на `catalog_db.tracks.id` |
 | `listened_sec` | `INT` | `NOT NULL` | Накопленное время прослушивания в сессии (сек) |
 | `last_position_sec` | `INT` | `NOT NULL DEFAULT 0` | Последняя позиция в треке (для "Продолжить слушать") |
 | `completion_type` | `VARCHAR(20)` | `NOT NULL` | `PAUSED`, `CONFIRMED`, `COMPLETED`, `SKIPPED` |
-| `created_at` | `TIMESTAMP` | `NOT NULL DEFAULT NOW()` | Время начала сессии |
-| `updated_at` | `TIMESTAMP` | `NOT NULL DEFAULT NOW()` | Время последнего обновления позиции |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Время начала сессии |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Время последнего обновления позиции |
+
+Индексы `playback_history`:
+* `INDEX (user_id, updated_at DESC)` - выборка недавней истории прослушиваний пользователя;
+* `INDEX (user_id, track_id)` - быстрый поиск последней позиции по конкретному треку.
 
 ---
 
@@ -247,9 +261,9 @@
 
 | Бакет | Режим доступа | Содержимое и жизненный цикл |
 | :--- | :--- | :--- |
-| `public` | Публичный read-only, запись по Presigned PUT | Аватары пользователей, аватары исполнителей, обложки альбомов и плейлистов. Раздаётся через Caddy без проверки токенов. |
+| `public` | Публичный read-only, запись по Presigned PUT | Иммутабельные ключи с UUID: аватары (`avatars/users/{userId}/{uuid}.ext`, `avatars/artists/{artistId}/{uuid}.ext`) и обложки (`covers/albums/{albumId}/{uuid}.ext`, `covers/playlists/{playlistId}/{uuid}.ext`). Ссылка сохраняется в БД только после `PATCH` с проверкой префикса и `HeadObject`. |
 | `raw` | Приватный, запись по Presigned PUT | Исходные аудиофайлы (`{trackId}.audio`). Доступен на чтение только `Processing Service`. Старые исходники очищаются по MinIO Lifecycle Policy (через 14 дней), сохраняя возможность ручного `retry`. |
-| `hls` | Приватный | Готовые HLS-плейлисты (`master.m3u8`, профильные `.m3u8`) и аудиосегменты (`.ts`) по пути `tracks/{trackId}/*`. Раздаётся через `xcaddy` строго при валидной куке `stream_token`. |
+| `hls` | Приватный | Готовые HLS-плейлисты (`master.m3u8`, профильные `.m3u8`) и аудиосегменты (`.ts`) по версионированному пути `tracks/{trackId}/{jobId}/*`. Доступен на чтение только сервисному аккаунту `xcaddy` (подпись AWS SigV4 после проверки куки `stream_token`). |
 
 ### 5.2. Ключи Redis
 
@@ -258,9 +272,9 @@
 | `blocked:user:{userId}` | User -> Gateway | Мгновенный отзыв доступа при блокировке пользователя (TTL равен сроку жизни Access JWT) |
 | `ratelimit:{scope}:{key}` | Gateway | Счётчики Rate Limiting по IP или `userId` |
 | `refresh:grace:{tokenHash}` | User | Grace period при конкурентном обновлении пары токенов |
-| `track:avail:{trackId}` | Streaming | Кэш доступности, `hls_prefix` и длительности трека (инвалидируется по событиям `catalog.track.*`) |
-| `play_session:{sessionId}` | Streaming | Метаданные активной сессии воспроизведения (`userId`, `trackId`, `startedAt`, булев флаг `counted` для однократного зачёта `play_count`; TTL около 2 ч) |
-| `catalog:cache:{entity}:{id}` | Catalog | Опциональный кэш горячих метаданных каталога (карточки артистов, альбомов, стартовые подборки; этап оптимизации `Should Have`) |
+| `track:avail:{trackId}` | Streaming | Кэш доступности, `hls_prefix` и длительности трека (обновляется и инвалидируется по топику `catalog.track.availability`) |
+| `play_session:{sessionId}` | Streaming | Redis Hash активной сессии (`userId`, `trackId`, `durationSec`, `startedAt`; TTL около 2 ч). Поле `counted` при создании **не записывается** и выставляется атомарно через `HSETNX play_session:{sessionId} counted 1` при достижении порога прослушивания. |
+| `catalog:cache:{entity}:{id}` | Catalog | Опциональный кэш горячих метаданных публичного каталога (этап оптимизации `Should Have`) |
 
 ---
 
