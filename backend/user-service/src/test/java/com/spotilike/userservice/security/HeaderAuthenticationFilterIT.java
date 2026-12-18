@@ -49,7 +49,7 @@ class HeaderAuthenticationFilterIT {
                         .header("X-User-Anonymous", "false")
                         .header("X-User-Id", "42")
                         .header("X-User-Email", "smoke@test.ru")
-                        .header("X-User-Roles", "ROLE_USER")
+                        .header("X-User-Roles", "USER")
                         .header(headerName, headerKey))
                 .andExpect(status().isOk())
                 .andExpect(content().string("Hello, you're auth user: smoke@test.ru"));

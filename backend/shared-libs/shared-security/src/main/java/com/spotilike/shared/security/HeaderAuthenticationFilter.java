@@ -95,6 +95,7 @@ public class HeaderAuthenticationFilter extends AbstractSecurityClass {
                                    HttpServletRequest request,
                                    HttpServletResponse response) {
         var authorities = principal.roles().stream()
+                .map(role -> role.startsWith("ROLE_") ? role : "ROLE_" + role)
                 .map(SimpleGrantedAuthority::new)
                 .toList();
 

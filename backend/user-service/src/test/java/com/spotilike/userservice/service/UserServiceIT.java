@@ -30,9 +30,9 @@ class UserServiceIT extends BaseIT {
 
     @BeforeEach
     void setUp() {
-        roleRepository.findByName(RoleName.ROLE_USER)
+        roleRepository.findByName(RoleName.USER)
                 .orElseGet(() -> roleRepository.save(
-                        Role.builder().name(RoleName.ROLE_USER).build()));
+                        Role.builder().name(RoleName.USER).build()));
     }
 
     @AfterEach
@@ -51,7 +51,7 @@ class UserServiceIT extends BaseIT {
         assertThat(fromDb.getEmail()).isEqualTo("test@mail.com");
         assertThat(fromDb.getPasswordHash()).isNotEqualTo("rawPass");
         assertThat(fromDb.getRoles()).extracting(Role::getName)
-                .containsExactly(RoleName.ROLE_USER);
+                .containsExactly(RoleName.USER);
     }
 
     @Test

@@ -45,7 +45,7 @@ class UserServiceTest {
 
     @BeforeEach
     void setUp() {
-        defaultRole = Role.builder().id(1L).name(RoleName.ROLE_USER).build();
+        defaultRole = Role.builder().id(1L).name(RoleName.USER).build();
     }
 
     @Nested
@@ -54,7 +54,7 @@ class UserServiceTest {
         @Test
         @DisplayName("Successful user create")
         void shouldCreateUser() {
-            when(roleRepository.findByName(RoleName.ROLE_USER)).thenReturn(Optional.of(defaultRole));
+            when(roleRepository.findByName(RoleName.USER)).thenReturn(Optional.of(defaultRole));
             when(passwordEncoder.encode("password")).thenReturn("hash");
 
             when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -66,9 +66,9 @@ class UserServiceTest {
         }
 
         @Test
-        @DisplayName("ROLE_USER is missing - RoleNotFoundException")
+        @DisplayName("USER is missing - RoleNotFoundException")
         void shouldThrowWhenDefaultRoleMissing() {
-            when(roleRepository.findByName(RoleName.ROLE_USER)).thenReturn(Optional.empty());
+            when(roleRepository.findByName(RoleName.USER)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> userService.createUser("a@b.com", "p", "u"))
                     .isInstanceOf(RoleNotFoundException.class);
@@ -77,7 +77,7 @@ class UserServiceTest {
         @Test
         @DisplayName("Throws DuplicateEmailException by DataIntegrityViolation")
         void shouldThrowsWhenDuplicateCreate() {
-            when(roleRepository.findByName(RoleName.ROLE_USER)).thenReturn(Optional.of(defaultRole));
+            when(roleRepository.findByName(RoleName.USER)).thenReturn(Optional.of(defaultRole));
             when(passwordEncoder.encode("password")).thenReturn("hash");
 
             when(userRepository.saveAndFlush(any(User.class))).thenThrow(DataIntegrityViolationException.class);

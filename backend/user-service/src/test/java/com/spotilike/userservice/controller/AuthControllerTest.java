@@ -68,7 +68,7 @@ class AuthControllerTest {
                 "nick",
                 "https://avatar.com/1",
                 false,
-                Set.of("ROLE_USER"),
+                Set.of("USER"),
                 OffsetDateTime.now()
         );
 

@@ -32,7 +32,7 @@ class JwtServiceTest {
                 .id(1L)
                 .username("testUser")
                 .email("test@mail.com")
-                .roles(Set.of(new Role(1L, RoleName.ROLE_USER)))
+                .roles(Set.of(new Role(1L, RoleName.USER)))
                 .build();
 
         String token = jwtService.generateToken(user);
@@ -44,7 +44,7 @@ class JwtServiceTest {
 
         @SuppressWarnings("unchecked")
         List<String> roles = jwtService.extractClaim(token, c -> c.get("roles", List.class));
-        assertThat(roles).containsExactly("ROLE_USER");
+        assertThat(roles).containsExactly("USER");
     }
 
     @Test

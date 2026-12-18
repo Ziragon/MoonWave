@@ -35,10 +35,10 @@ public class UserService {
                            String rawPassword,
                            String username) {
 
-        Role defaultRole = roleRepository.findByName(RoleName.ROLE_USER)
+        Role defaultRole = roleRepository.findByName(RoleName.USER)
                 .orElseThrow(() -> {
-                    log.error("Default role ROLE_USER is missing in DB!");
-                    return new RoleNotFoundException(RoleName.ROLE_USER);
+                    log.error("Default role USER is missing in DB!");
+                    return new RoleNotFoundException(RoleName.USER);
                 });
 
         User user = User.builder()
