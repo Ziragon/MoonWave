@@ -23,7 +23,10 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     private static final String[] PUBLIC_URLS = {
-            "/api/v1/auth/**",
+            "/api/v1/auth/register",
+            "/api/v1/auth/login",
+            "/api/v1/auth/refresh",
+
             "/swagger-ui/**",
             "/swagger-ui.html",
             "/api-docs/**",
@@ -47,7 +50,6 @@ public class SecurityConfig {
         return new HeaderAuthenticationFilter();
     }
 
-    // ОБЯЗАТЕЛЬНО: Отключаем глобальную авторегистрацию для GatewaySecretFilter
     @Bean
     public FilterRegistrationBean<GatewaySecretFilter> disableGatewaySecretAutoRegistration(
             GatewaySecretFilter filter) {
