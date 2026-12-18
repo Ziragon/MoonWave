@@ -1,5 +1,6 @@
 package com.spotilike.userservice.service;
 
+import com.spotilike.userservice.config.JwtProperties;
 import com.spotilike.userservice.dto.RefreshTokenDto;
 import com.spotilike.userservice.exception.auth.TokenExpiredException;
 import com.spotilike.userservice.exception.auth.TokenNotValidException;
@@ -48,13 +49,20 @@ class RefreshTokenServiceTest {
 
     @BeforeEach
     void setUp() {
-        // Fixed clocks
         Clock fixedClock = Clock.fixed(FIXED_INSTANT, ZONE);
+        JwtProperties properties = new JwtProperties(
+                "404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970",
+                Duration.ofHours(1),
+                new JwtProperties.RefreshToken(
+                        Duration.ofDays(7),
+                        Duration.ofSeconds(30)
+                )
+        );
         refreshTokenService = new RefreshTokenService(
                 refreshTokenRepository,
                 userRepository,
                 fixedClock,
-                REFRESH_EXPIRATION_MS
+                properties
         );
 
         testUser = User.builder()

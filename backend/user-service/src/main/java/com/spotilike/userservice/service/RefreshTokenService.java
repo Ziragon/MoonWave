@@ -1,5 +1,6 @@
 package com.spotilike.userservice.service;
 
+import com.spotilike.userservice.config.JwtProperties;
 import com.spotilike.userservice.dto.RefreshTokenDto;
 import com.spotilike.userservice.exception.auth.TokenNotValidException;
 import com.spotilike.userservice.exception.auth.TokenNotFoundException;
@@ -11,7 +12,6 @@ import com.spotilike.userservice.repository.RefreshTokenRepository;
 import com.spotilike.userservice.repository.UserRepository;
 import com.spotilike.userservice.util.TokenHashUtil;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,12 +34,12 @@ public class RefreshTokenService {
             RefreshTokenRepository refreshTokenRepository,
             UserRepository userRepository,
             Clock clock,
-            @Value("${application.security.jwt.refresh-token.expiration}") long refreshExpiration) {
+            JwtProperties jwtProperties) {
 
         this.refreshTokenRepository = refreshTokenRepository;
         this.userRepository = userRepository;
         this.clock = clock;
-        this.refreshExpiration = refreshExpiration;
+        this.refreshExpiration = jwtProperties.refreshToken().expiration().toMillis();
     }
 
     @Transactional(readOnly = true)

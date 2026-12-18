@@ -1,5 +1,6 @@
 package com.spotilike.userservice.service;
 
+import com.spotilike.userservice.config.JwtProperties;
 import com.spotilike.userservice.model.Role;
 import com.spotilike.userservice.model.User;
 import com.spotilike.userservice.model.enums.RoleName;
@@ -8,6 +9,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 
@@ -21,8 +23,15 @@ class JwtServiceTest {
 
     @BeforeEach
     void setUp() {
-        String testSecretKey = "404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970";
-        jwtService = new JwtService(testSecretKey, 3600000L);
+        JwtProperties properties = new JwtProperties(
+                "404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970",
+                Duration.ofHours(1),
+                new JwtProperties.RefreshToken(
+                        Duration.ofDays(7),
+                        Duration.ofSeconds(30)
+                )
+        );
+        jwtService = new JwtService(properties);
     }
 
     @Test

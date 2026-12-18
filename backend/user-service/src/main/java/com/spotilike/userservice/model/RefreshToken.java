@@ -57,7 +57,7 @@ public class RefreshToken {
     private OffsetDateTime lastUsedAt;
 
     @Column(name = "consumed_at")
-    private OffsetDateTime consumedAt; // Показывает, когда токен был использован для ротации
+    private OffsetDateTime consumedAt;
 
     @Column(name = "created_at", nullable = false)
     @CreationTimestamp

@@ -1,5 +1,6 @@
 package com.spotilike.userservice.service;
 
+import com.spotilike.userservice.config.JwtProperties;
 import com.spotilike.userservice.model.Role;
 import com.spotilike.userservice.model.User;
 import io.jsonwebtoken.Claims;
@@ -8,7 +9,6 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
@@ -25,15 +25,12 @@ public class JwtService {
     private final SecretKey signingKey;
     private final long jwtExpiration;
 
-    public JwtService(
-            @Value("${application.security.jwt.secret-key}") String secretKey,
-            @Value("${application.security.jwt.expiration}") long jwtExpiration
-    ) {
+    public JwtService(JwtProperties jwtProperties) {
         this.signingKey = Keys.hmacShaKeyFor(
-                Decoders.BASE64.decode(secretKey)
+                Decoders.BASE64.decode(jwtProperties.secretKey())
         );
-        this.jwtExpiration = jwtExpiration;
-        log.info("JwtService initialized, token TTL: {} ms", jwtExpiration);
+        this.jwtExpiration = jwtProperties.expiration().toMillis();
+        log.info("JwtService initialized, token TTL: {} ms", this.jwtExpiration);
     }
 
     public String generateToken(User user) {
