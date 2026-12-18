@@ -2,12 +2,6 @@ plugins {
     alias(libs.plugins.spring.boot)
 }
 
-dependencyManagement {
-    imports {
-        mavenBom(libs.cloud.dependencies.get().toString())
-    }
-}
-
 dependencies {
     compileOnly(libs.lombok)
     annotationProcessor(libs.lombok)

@@ -1,7 +1,8 @@
 package com.spotilike.userservice.service;
 
 import com.spotilike.userservice.BaseIT;
-import com.spotilike.userservice.exception.auth.TokenRevokedException;
+import com.spotilike.userservice.dto.RefreshTokenDto;
+import com.spotilike.userservice.exception.auth.TokenNotValidException;
 import com.spotilike.userservice.model.RefreshToken;
 import com.spotilike.userservice.model.User;
 import com.spotilike.userservice.repository.RefreshTokenRepository;
@@ -96,12 +97,12 @@ class RefreshTokenServiceIT extends BaseIT {
         RefreshToken token1 = refreshTokenService.findByToken(t1).orElseThrow();
 
         // First rotation
-        String t2 = refreshTokenService.rotateRefreshToken(t1, "127.0.0.1", "Device");
-        RefreshToken token2 = refreshTokenService.findByToken(t2).orElseThrow();
+        RefreshTokenDto t2 = refreshTokenService.rotateRefreshToken(t1, "127.0.0.1", "Device");
+        RefreshToken token2 = refreshTokenService.findByToken(t2.tokenString()).orElseThrow();
 
         // Second rotation
-        String t3 = refreshTokenService.rotateRefreshToken(t2, "127.0.0.1", "Device");
-        RefreshToken token3 = refreshTokenService.findByToken(t3).orElseThrow();
+        RefreshTokenDto t3 = refreshTokenService.rotateRefreshToken(t2.tokenString(), "127.0.0.1", "Device");
+        RefreshToken token3 = refreshTokenService.findByToken(t3.tokenString()).orElseThrow();
 
         // Correct FamilyId
         assertThat(token1.getFamilyId()).isNotNull();
@@ -110,7 +111,7 @@ class RefreshTokenServiceIT extends BaseIT {
 
         // First 2 tokens marked as consumed
         assertThat(refreshTokenService.findByToken(t1).orElseThrow().getConsumedAt()).isNotNull();
-        assertThat(refreshTokenService.findByToken(t2).orElseThrow().getConsumedAt()).isNotNull();
+        assertThat(refreshTokenService.findByToken(t2.tokenString()).orElseThrow().getConsumedAt()).isNotNull();
     }
 
     @Test
@@ -130,7 +131,7 @@ class RefreshTokenServiceIT extends BaseIT {
         refreshTokenRepository.save(stolenToken);
 
         assertThatThrownBy(() -> refreshTokenService.rotateRefreshToken("stolen-clear-token", "127.0.0.1", "Device"))
-                .isInstanceOf(TokenRevokedException.class);
+                .isInstanceOf(TokenNotValidException.class);
 
         // Token must be revoked
         RefreshToken dbToken = refreshTokenRepository.findById(stolenToken.getId()).orElseThrow();

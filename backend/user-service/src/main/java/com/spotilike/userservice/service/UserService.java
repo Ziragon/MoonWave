@@ -35,10 +35,10 @@ public class UserService {
                            String rawPassword,
                            String username) {
 
-        Role defaultRole = roleRepository.findByName(RoleName.ROLE_USER)
+        Role defaultRole = roleRepository.findByName(RoleName.USER)
                 .orElseThrow(() -> {
-                    log.error("Default role ROLE_USER is missing in DB!");
-                    return new RoleNotFoundException(RoleName.ROLE_USER);
+                    log.error("Default role USER is missing in DB!");
+                    return new RoleNotFoundException(RoleName.USER);
                 });
 
         User user = User.builder()
@@ -63,7 +63,7 @@ public class UserService {
     public User updateProfile(Long userId, String newUsername, String newAvatarUrl, Long clientVersion) {
         User user = findById(userId);
 
-        // 1. Проверка версии (Optimistic Lock на уровне бизнес-логики)
+        // Optimistic lock on business logic
         if (!Objects.equals(user.getVersion(), clientVersion)) {
             log.warn("Stale data update attempt for user {}. Expected version {}, got {}",
                     userId, user.getVersion(), clientVersion);
@@ -82,15 +82,16 @@ public class UserService {
             isChanged = true;
         }
 
-        // Не обращаемся к бд если изменений нет
         if (!isChanged) {
             return user;
         }
 
+        // Optimistic lock on database save
         try {
             return userRepository.saveAndFlush(user);
         } catch (ObjectOptimisticLockingFailureException _) {
-            log.warn("Concurrent update detected for user {}", userId);
+            log.warn("Concurrent update detected for user {}. Expected version {}, got {}",
+                    userId, user.getVersion(), clientVersion);
             throw new ConcurrentModificationException("User", userId);
         }
     }

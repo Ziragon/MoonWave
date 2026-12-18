@@ -5,18 +5,18 @@ import com.spotilike.shared.exception.base.ErrorType;
 
 import java.util.Map;
 
-public class TokenRevokedException extends BaseException {
+public class TokenNotValidException extends BaseException {
 
-    public TokenRevokedException() {
+    public TokenNotValidException() {
         super(
-                "Refresh token has been revoked",
+                "Refresh token has been revoked or consumed",
                 ErrorType.TOKEN_REVOKED
         );
     }
 
-    public TokenRevokedException(Long userId) {
+    public TokenNotValidException(Long userId) {
         super(
-                "Refresh token has been revoked",
+                "Refresh token has been revoked or consumed",
                 ErrorType.TOKEN_REVOKED,
                 Map.of("userId", userId)
         );

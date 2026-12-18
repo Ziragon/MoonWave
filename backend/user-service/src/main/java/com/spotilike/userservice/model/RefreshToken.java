@@ -57,7 +57,7 @@ public class RefreshToken {
     private OffsetDateTime lastUsedAt;
 
     @Column(name = "consumed_at")
-    private OffsetDateTime consumedAt; // Показывает, когда токен был использован для ротации
+    private OffsetDateTime consumedAt;
 
     @Column(name = "created_at", nullable = false)
     @CreationTimestamp
@@ -66,8 +66,9 @@ public class RefreshToken {
     @Column(name = "family_id", nullable = false)
     private UUID familyId;
 
-    public boolean isConsumed() {
-        return consumedAt != null;
+    @Transient
+    public boolean isValid() {
+        return revokedAt == null && consumedAt == null;
     }
 
     @Override

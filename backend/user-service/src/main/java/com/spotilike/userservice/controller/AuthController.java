@@ -116,7 +116,7 @@ public class AuthController {
     @PostMapping("/logout-others")
     public ResponseEntity<Void> logoutOthers(
             @AuthenticationPrincipal UserPrincipal principal,
-            @RequestBody RefreshRequest req,
+            @Valid @RequestBody RefreshRequest req,
             HttpServletRequest httpReq
     ) {
         log.info("Logout others attempt: user={}, ip={}, device={}",
