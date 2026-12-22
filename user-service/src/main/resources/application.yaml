@@ -5,13 +5,6 @@ spring:
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
 
-  flyway:
-    enabled: false
-    locations:
-      - "classpath:db/migration"
-    baseline-on-migrate: true
-    default-schema: public
-
   liquibase:
     enabled: true
     change-log: classpath:db/changelog/db.changelog-master.xml
@@ -22,7 +15,6 @@ spring:
     open-in-view: false
     properties:
       hibernate:
-        format_sql: true
         default_batch_fetch_size: 16
         jdbc:
           batch_size: 20
@@ -31,24 +23,24 @@ spring:
         order_updates: true
 
   jackson:
-    date-format: "yyyy-MM-dd'T'HH:mm:ss.SSSZ" # Преобразование даты
+    date-format: "yyyy-MM-dd'T'HH:mm:ss.SSSZ"
     deserialization:
-      fail-on-unknown-properties: false # Пропуск неизвестных значений от фронта
-    default-property-inclusion: non_null # Удаление нулл полей
+      fail-on-unknown-properties: false # Skip unknown fields
+    default-property-inclusion: non_null # Remove null fields
 
 server:
   port: ${SERVER_PORT:8081}
   shutdown: graceful
-  # Генерирование ссылки гейтвея через X-Forwarded- заголовок
+  # Gateway URI from X-Forwarded- header
   forward-headers-strategy: framework
 
 application:
   security:
     jwt:
       secret-key: ${JWT_SECRET_KEY:must-be-overridden}
-      expiration: 900000 # 15 минут
+      expiration: 15m
       refresh-token:
-        expiration: 604800000 # 7 дней
+        expiration: 7d
         grace-period: 30s
     gateway:
       header-name: ${GATEWAY_HEADER_NAME}

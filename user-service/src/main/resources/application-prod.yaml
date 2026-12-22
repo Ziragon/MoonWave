@@ -6,10 +6,10 @@ spring:
     hikari:
       maximum-pool-size: ${DB_POOL_SIZE:20}
       minimum-idle: 5
-      connection-timeout: 10000 # 10 сек таймаута
-      idle-timeout: 300000 # 5 мин
-      max-lifetime: 1800000 # 30 мин
-      leak-detection-threshold: 30000 # 30 сек
+      connection-timeout: 10000 # 10 secs
+      idle-timeout: 300000 # 5 min
+      max-lifetime: 1800000 # 30 min
+      leak-detection-threshold: 30000 # 30 secs
 
   jpa:
     show-sql: false
@@ -22,9 +22,9 @@ application:
   security:
     jwt:
       secret-key: ${JWT_SECRET_KEY}
-      expiration: 900000 # 15 минут
+      expiration: 15m
       refresh-token:
-        expiration: 604800000 # 7 дней
+        expiration: 7d
 
 springdoc:
   swagger-ui:

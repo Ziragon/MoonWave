@@ -8,7 +8,6 @@ spring:
       connection-timeout: 5000
 
   jpa:
-    show-sql: true
     properties:
       hibernate:
         format_sql: true
@@ -31,9 +30,9 @@ application:
   security:
     jwt:
       secret-key: "bG9jYWwtZGV2LXNlY3JldC1rZXktMzItYnl0ZXMtbG9uZyE="
-      expiration: 3600000 # 1 час
+      expiration: 1h
       refresh-token:
-        expiration: 604800000 # 7 дней
+        expiration: 7d
     gateway:
       header-name: "X-Gateway-Header"
       header-key: "d2h5eW91cmVhZGluZ3RoaXM="
