@@ -2,6 +2,8 @@ plugins {
     alias(libs.plugins.spring.boot) apply false
 }
 
+val springBootBom = libs.spring.boot.bom
+
 subprojects {
     pluginManager.apply("java-library")
 
@@ -13,10 +15,10 @@ subprojects {
     }
 
     dependencies {
-        "implementation"(platform(rootProject.libs.spring.boot.bom))
-        "implementation"(platform(rootProject.libs.spring.cloud.bom))
+        "implementation"(platform(springBootBom))
 
-        "annotationProcessor"(platform(rootProject.libs.spring.boot.bom))
+        "annotationProcessor"(platform(springBootBom))
+        "testAnnotationProcessor"(platform(springBootBom))
         "testRuntimeOnly"("org.junit.platform:junit-platform-launcher")
     }
 
