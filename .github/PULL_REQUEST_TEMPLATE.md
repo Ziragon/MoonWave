@@ -1,59 +1,24 @@
-# [type]: [short description]
-
-Prefix types:
-- feat:     New feature
-- fix:      Bug fix
-- refactor: Code refactoring (no behavior change)
-- test:     Adding/updating tests
-- docs:     Documentation only
-- chore:    Dependencies, CI/CD, build
-- perf:     Performance improvement
-
-For specific templates, create PR with:
-- Feature:  ?template=feature.md
-- Bugfix:   ?template=bugfix.md
-- Refactor: ?template=refactor_chore.md
+<!-- Title format: feat|fix|refactor|chore|test|docs(scope): short description -->
 
 ## Description
-[What was changed and why?]
+<!-- What was changed and why? -->
 
 ## Type of change
-- [ ] Bug-fix
-- [ ] New feature
-- [ ] Breaking change
-- [ ] Refactoring
-- [ ] Documentation
-- [ ] Tests
-- [ ] Chore (dependencies, CI/CD)
+- [ ] `feat` — New feature
+- [ ] `fix` — Bug fix
+- [ ] `refactor` — Code refactoring
+- [ ] `chore` — Dependencies, CI/CD, build, config
+- [ ] `test` — Tests
+- [ ] `docs` — Documentation
+- [ ] `breaking` — Breaking change
 
-## Changes made
-- A
-- B
-- C
-
-## For reviewers
-[What should reviewers focus on? Any specific areas of concern?]
-
-## Files affected
-- **Production code:**
-- **Tests:**
-- **Other:**
-
-## How to test
-1. [Step 1]
-2. [Step 2]
-3. [Expected result]
+## Changes
+- 
 
 ## Checklist
-- [ ] Self-review completed
-- [ ] Code follows style guidelines
-- [ ] Tests added/updated
-- [ ] Documentation updated (if applicable)
+- [ ] Tests pass locally (`./gradlew test` / `go test ./...`)
+- [ ] Migrations / config changes verified (if applicable)
 - [ ] No hardcoded secrets or credentials
+- [ ] Docs updated (if applicable)
 
-## Screenshots / Test results
-<!-- Add if applicable -->
-
-## Related issues
-- Closes #
-- Related to #
+<!-- Related issues: Closes # / Related to # -->

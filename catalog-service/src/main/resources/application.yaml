@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: catalog-service
+
+  liquibase:
+    enabled: true
+    change-log: classpath:db/changelog/db.changelog-master.xml
+
+logging:
+  level:
+    root: INFO
+    com.moonwave: INFO

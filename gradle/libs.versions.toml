@@ -1,0 +1,79 @@
+[versions]
+springBoot      = "4.0.11"
+springDoc       = "3.0.3"
+jjwt            = "0.13.0"
+
+[libraries]
+# BOM
+spring-boot-bom                 = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "springBoot" }
+
+# Spring Boot starters
+boot-starter                    = { module = "org.springframework.boot:spring-boot-starter" }
+boot-starter-web                = { module = "org.springframework.boot:spring-boot-starter-web" }
+boot-starter-data-jpa           = { module = "org.springframework.boot:spring-boot-starter-data-jpa" }
+boot-starter-data-redis         = { module = "org.springframework.boot:spring-boot-starter-data-redis" }
+boot-starter-security           = { module = "org.springframework.boot:spring-boot-starter-security" }
+boot-starter-liquibase          = { module = "org.springframework.boot:spring-boot-starter-liquibase" }
+boot-starter-test               = { module = "org.springframework.boot:spring-boot-starter-test" }
+boot-starter-webmvc-test        = { module = "org.springframework.boot:spring-boot-starter-webmvc-test" }
+boot-testcontainers             = { module = "org.springframework.boot:spring-boot-testcontainers" }
+
+# OpenAPI
+springdoc-webmvc-ui             = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springDoc" }
+
+# Jakarta
+jakarta-validation              = { module = "jakarta.validation:jakarta.validation-api" }
+jakarta-servlet                 = { module = "jakarta.servlet:jakarta.servlet-api" }
+
+# Jackson
+jackson-annotations             = { module = "com.fasterxml.jackson.core:jackson-annotations" }
+
+# Database
+postgresql                      = { module = "org.postgresql:postgresql" }
+
+# JWT
+jjwt-api                        = { module = "io.jsonwebtoken:jjwt-api", version.ref = "jjwt" }
+jjwt-impl                       = { module = "io.jsonwebtoken:jjwt-impl", version.ref = "jjwt" }
+jjwt-jackson                    = { module = "io.jsonwebtoken:jjwt-jackson", version.ref = "jjwt" }
+
+# Utils
+lombok                          = { module = "org.projectlombok:lombok" }
+jspecify                        = { module = "org.jspecify:jspecify" }
+
+# Tests
+testcontainers-postgresql       = { module = "org.testcontainers:testcontainers-postgresql" }
+testcontainers-junit            = { module = "org.testcontainers:testcontainers-junit-jupiter" }
+
+[bundles]
+database-liquibase = [
+    "boot-starter-data-jpa",
+    "boot-starter-liquibase",
+    "postgresql"
+]
+
+shared-exception = [
+    "boot-starter-web",
+    "jakarta-validation"
+]
+shared-security  = [
+    "boot-starter-security"
+]
+
+web = [
+    "boot-starter-web",
+    "jakarta-validation",
+    "springdoc-webmvc-ui"
+]
+
+test-infrastructure = [
+    "testcontainers-postgresql",
+    "testcontainers-junit",
+    "boot-testcontainers"
+]
+test-web = [
+    "boot-starter-test",
+    "boot-starter-webmvc-test"
+]
+
+[plugins]
+spring-boot         = { id = "org.springframework.boot", version.ref = "springBoot" }

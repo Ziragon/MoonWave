@@ -1,0 +1,42 @@
+spring:
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:20}
+      minimum-idle: 5
+      connection-timeout: 10000 # 10 secs
+      idle-timeout: 300000 # 5 min
+      max-lifetime: 1800000 # 30 min
+      leak-detection-threshold: 30000 # 30 secs
+
+  jpa:
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: false
+        generate_statistics: false
+
+application:
+  security:
+    jwt:
+      secret-key: ${JWT_SECRET_KEY}
+      expiration: 15m
+      refresh-token:
+        expiration: 7d
+
+springdoc:
+  swagger-ui:
+    enabled: false
+  api-docs:
+    enabled: false
+
+
+logging:
+  level:
+    root: WARN
+    com.moonwave: INFO
+    org.hibernate.SQL: WARN
+    org.springframework.security: WARN
+    com.zaxxer.hikari: INFO
