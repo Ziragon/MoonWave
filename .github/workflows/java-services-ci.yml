@@ -4,11 +4,17 @@ on:
   push:
     branches: [ "dev", "main" ]
     paths-ignore:
-      - 'backend/gateway-go/**'
+      - 'gateway-go/**'
+      - 'docs/**'
+      - '*.md'
+      - 'LICENSE'
   pull_request:
     branches: [ "dev", "main" ]
     paths-ignore:
-      - 'backend/gateway-go/**'
+      - 'gateway-go/**'
+      - 'docs/**'
+      - '*.md'
+      - 'LICENSE'
 
 jobs:
   shared-libs:
@@ -27,17 +33,13 @@ jobs:
           cache: 'gradle'
 
       - name: Grant execute permission for gradlew
-        run: chmod +x backend/gradlew
+        run: chmod +x gradlew
 
       - name: Build & Test shared-exception
-        run: |
-          cd backend
-          ./gradlew :shared-libs:shared-exception:build --no-daemon
+        run: ./gradlew :shared-libs:shared-exception:build --no-daemon
 
       - name: Build & Test shared-security
-        run: |
-          cd backend
-          ./gradlew :shared-libs:shared-security:build --no-daemon
+        run: ./gradlew :shared-libs:shared-security:build --no-daemon
 
   microservices:
     name: Build & Test ${{ matrix.service.name }}
@@ -63,12 +65,10 @@ jobs:
           cache: 'gradle'
 
       - name: Grant execute permission for gradlew
-        run: chmod +x backend/gradlew
+        run: chmod +x gradlew
 
       - name: Build and Test ${{ matrix.service.name }}
-        run: |
-          cd backend
-          ./gradlew ${{ matrix.service.gradle-path }}:build --no-daemon
+        run: ./gradlew ${{ matrix.service.gradle-path }}:build --no-daemon
 
   build-and-push:
     name: Build & Push ${{ matrix.service }}
@@ -79,7 +79,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [ user-service, gateway-service ]
+        service: [ user-service ]
 
     permissions:
       contents: read
@@ -109,8 +109,8 @@ jobs:
       - name: Build and push
         uses: docker/build-push-action@v7
         with:
-          context: backend
-          file: backend/Dockerfile
+          context: .
+          file: Dockerfile
           push: true
           build-args: |
             SERVICE_NAME=${{ matrix.service }}

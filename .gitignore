@@ -1,16 +1,6 @@
-# Compiled class file
+# Compiled & Package Files
 *.class
-
-# Log file
 *.log
-
-# BlueJ files
-*.ctxt
-
-# Mobile Tools for Java (J2ME)
-.mtj.tmp/
-
-# Package Files #
 *.jar
 *.war
 *.nar
@@ -18,36 +8,46 @@
 *.zip
 *.tar.gz
 *.rar
-
-# virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 replay_pid*
 
-# --- Python Specific ---
-__pycache__/
-*.py[cod]
-*$py.class
-.env
-.venv/
-env/
-venv/
-ENV/
-build/
-dist/
-*.egg-info/
+# Keep Gradle Wrapper JAR for CI builds
+!gradle/wrapper/gradle-wrapper.jar
 
-# --- IDEs ---
+# Gradle & Build outputs
+**/.gradle/
+**/.kotlin/
+**/build/
+**/out/
+**/generated/
+**/src/main/generated/
+**/src/test/generated/
+dist/
+
+# Environment & Local Secrets
+.env
+.env.*
+!.env.example
+/docker/pgadmin/servers.json
+/docker/pgadmin/.pgpass
+/docker/certs/
+
+# IDEs & Editors
 .vscode/
 .idea/
+*.iml
+*.iws
+*.ipr
 *.swp
 *.swo
+*.drawio.bkp
+.$*
 
-# --- OS Specific ---
+# OS Specific
 .DS_Store
 Thumbs.db
 
-# --- Project Specific (Audio/Media) ---
-# Игнорируем временные аудиофайлы, которые воркер качает или создает локально
+# Project Specific (Audio/Media)
 *.mp3
 *.wav
 *.m4a
@@ -55,6 +55,3 @@ Thumbs.db
 *.m3u8
 /temp_data/
 /output/
-
-# --- Go Specific ---
-*.iml

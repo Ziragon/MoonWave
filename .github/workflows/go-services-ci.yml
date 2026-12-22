@@ -4,16 +4,13 @@ on:
   push:
     branches: [ "dev", "main" ]
     paths:
-      - 'backend/gateway-go/**'
+      - 'gateway-go/**'
       - '.github/workflows/go-services-ci.yml'
   pull_request:
     branches: [ "dev", "main" ]
     paths:
-      - 'backend/gateway-go/**'
+      - 'gateway-go/**'
       - '.github/workflows/go-services-ci.yml'
-
-env:
-  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/gateway-go
 
 jobs:
   test:
@@ -28,14 +25,14 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: '1.26'
-          cache-dependency-path: backend/gateway-go/go.sum
+          cache-dependency-path: gateway-go/go.sum
 
       - name: Vet
-        working-directory: backend/gateway-go
+        working-directory: gateway-go
         run: go vet ./...
 
       - name: Test
-        working-directory: backend/gateway-go
+        working-directory: gateway-go
         run: go test -race -cover ./...
 
   build-and-push:
@@ -72,7 +69,7 @@ jobs:
       - name: Build and push
         uses: docker/build-push-action@v7
         with:
-          context: ./backend/gateway-go
+          context: ./gateway-go
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

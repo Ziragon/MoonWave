@@ -1,4 +1,4 @@
-rootProject.name = "spotilike-backend"
+rootProject.name = "moonwave"
 
 include(":catalog-service")
 include(":user-service")

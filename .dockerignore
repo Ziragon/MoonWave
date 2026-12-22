@@ -1,0 +1,41 @@
+# Git & CI
+.git
+.github
+.gitignore
+
+# Documentation
+docs
+*.md
+LICENSE
+
+# IDEs & Editors
+.idea
+.vscode
+*.iml
+*.iws
+*.ipr
+*.swp
+*.swo
+
+# Local infra & non-Java services
+docker
+docker-compose*.yml
+gateway-go
+
+# Build caches & outputs
+.gradle
+**/.gradle
+.kotlin
+**/.kotlin
+**/build
+**/out
+**/generated
+
+# Local secrets & temp files
+.env
+.env.*
+*.log
+temp_data
+output
+.DS_Store
+Thumbs.db
