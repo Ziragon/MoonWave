@@ -36,7 +36,7 @@ springdoc:
 logging:
   level:
     root: WARN
-    com.spotilike: INFO
+    com.moonwave: INFO
     org.hibernate.SQL: WARN
     org.springframework.security: WARN
     com.zaxxer.hikari: INFO

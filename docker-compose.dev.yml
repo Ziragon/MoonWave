@@ -4,7 +4,7 @@ services:
   # PostgreSQL
   postgres:
     image: postgres:17-alpine
-    container_name: spotilike-postgres
+    container_name: moonwave-postgres
     ports:
       - "5432:5432"
     environment:
@@ -22,7 +22,7 @@ services:
   # pgAdmin
   pgadmin:
     image: dpage/pgadmin4
-    container_name: spotilike-pgadmin
+    container_name: moonwave-pgadmin
     ports:
       - "5050:80"
     environment:
@@ -38,7 +38,7 @@ services:
   # Redis-
   redis:
     image: redis:alpine
-    container_name: spotilike-redis
+    container_name: moonwave-redis
     ports:
       - "6379:6379"
     volumes:
@@ -47,7 +47,7 @@ services:
   # Redis UI
   redis-insight:
     image: redis/redisinsight:latest
-    container_name: spotilike-redis-insight
+    container_name: moonwave-redis-insight
     ports:
       - "5540:5540"
     environment:
@@ -57,7 +57,7 @@ services:
   # MinIO
   minio:
     image: minio/minio
-    container_name: spotilike-minio
+    container_name: moonwave-minio
     ports:
       - "9000:9000"
       - "9001:9001"
@@ -76,8 +76,9 @@ services:
     entrypoint: >
       /bin/sh -c "
       /usr/bin/mc alias set myminio http://minio:9000 admin password;
-      /usr/bin/mc mb myminio/raw;
-      /usr/bin/mc mb myminio/public;
+      /usr/bin/mc mb --ignore-existing myminio/raw;
+      /usr/bin/mc mb --ignore-existing myminio/public;
+      /usr/bin/mc mb --ignore-existing myminio/hls;
       /usr/bin/mc anonymous set public myminio/public;
       exit 0;
       "
@@ -86,7 +87,7 @@ services:
   kafka:
     image: apache/kafka:3.7.2
     profiles: ["kafka"]
-    container_name: spotilike-kafka
+    container_name: moonwave-kafka
     ports:
       - "9092:9092"
     environment:
@@ -113,7 +114,7 @@ services:
   kafka-ui:
     image: provectuslabs/kafka-ui:latest
     profiles: ["kafka"]
-    container_name: spotilike-kafka-ui
+    container_name: moonwave-kafka-ui
     ports:
       - "8090:8080"
     depends_on:
@@ -125,7 +126,7 @@ services:
   # Caddy
   caddy:
     image: caddy:alpine
-    container_name: spotilike-caddy
+    container_name: moonwave-caddy
     ports:
       - "80:80"
       - "443:443"
@@ -138,7 +139,7 @@ services:
   # Mailhog - имитация почтового сервера
   mailhog:
     image: mailhog/mailhog
-    container_name: spotilike-mailhog
+    container_name: moonwave-mailhog
     ports:
       - "1025:1025" # SMTP
       - "8025:8025" # Web UI
@@ -152,4 +153,4 @@ volumes:
 
 networks:
   default:
-    name: spotilike
+    name: moonwave

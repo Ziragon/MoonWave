@@ -1,7 +1,7 @@
 blank_issues_enabled: false
 contact_links:
   - name: "🔍 Search Existing Issues"
-    url: https://github.com/Ziragon/Spotilike/issues
+    url: https://github.com/Ziragon/MoonWave/issues
     about: "Please search before opening a new issue to avoid duplicates."
 
   - name: "💬 Telegram Support"

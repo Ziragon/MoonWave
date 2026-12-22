@@ -1,4 +1,4 @@
-name: Spotilike Go Services CI/CD
+name: MoonWave Go Services CI/CD
 
 on:
   push:

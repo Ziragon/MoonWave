@@ -1,4 +1,4 @@
-# Build stage
+# Go Module Multi-stage Build
 FROM golang:1.26-alpine AS builder
 
 WORKDIR /build
@@ -11,7 +11,6 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
     go build -ldflags="-s -w" -o /build/gateway ./cmd/gateway
 
-# Runtime stage
 FROM alpine:3.20
 RUN apk add --no-cache ca-certificates && \
     addgroup -S app && adduser -S app -G app

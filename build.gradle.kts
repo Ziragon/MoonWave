@@ -7,7 +7,7 @@ val springBootBom = libs.spring.boot.bom
 subprojects {
     pluginManager.apply("java-library")
 
-    group = "com.spotilike"
+    group = "com.moonwave"
     version = "1.0.0-SNAPSHOT"
 
     repositories {

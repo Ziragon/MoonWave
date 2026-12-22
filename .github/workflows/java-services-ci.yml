@@ -1,4 +1,4 @@
-name: Spotilike Java Services CI/CD
+name: MoonWave Java Services CI/CD
 
 on:
   push:
