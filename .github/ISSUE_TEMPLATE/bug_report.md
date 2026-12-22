@@ -1,45 +1,31 @@
 ---
 name: 🐛 Bug Report
-about: Report a bug to help us improve
+about: Report a bug in MoonWave backend services or infrastructure
 title: '[BUG]: '
-labels: bug, needs-triage
+labels: bug
 assignees: ''
 ---
 
-## Bug description
-<!-- A clear and concise description of what the bug is -->
+## Service / Component
+<!-- e.g. user-service, catalog-service, gateway-go, shared-libs, docker/infra, ci -->
+
+## Description
+<!-- Clear and concise description of the bug -->
 
 ## Steps to reproduce
-1. Go to '...'
-2. Click on '...'
-3. Scroll down to '...'
-4. See error
+<!-- HTTP request / curl, Gradle or Go command, or scenario -->
+1. 
+2. 
 
-## Expected behavior
-What you expected to happen
-
-## Actual behavior
-What actually happened
-
-## Screenshots
-If applicable, add screenshots to help explain your problem
+## Expected vs Actual behavior
+- **Expected:** 
+- **Actual:** 
 
 ## Environment
-- **OS:** [e.g., Windows 11, macOS Sonoma, Ubuntu 22.04]
-- **Browser:** [e.g., Chrome 120, Firefox 121, Safari 17]
-- **App version:** [e.g., 1.2.3 or commit hash]
-- **Device:** [e.g., Desktop, iPhone 15, Samsung Galaxy S24]
+- **Branch / Commit:** 
+- **Runtime:** <!-- e.g. local Docker, JDK 25, Go 1.26, CI -->
 
-## Logs / Error messages
-If applicable, paste any relevant logs or error messages
-
-## Possible solution
-Optional: If you have ideas on how to fix this
-
-## Additional context
-Any other context about the problem
-
-## Checklist
-- [ ] I have searched existing issues to ensure this bug hasn't been reported
-- [ ] I have provided all the required information above
-- [ ] I can reproduce this bug consistently
+## Logs / Stack trace
+```text
+<!-- Paste relevant logs or stack trace if applicable -->
+```
